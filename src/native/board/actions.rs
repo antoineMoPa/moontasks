@@ -103,6 +103,8 @@ pub(crate) enum BoardAction {
         agent_session_id: String,
     },
     Stop(String, String),
+    /// Open what a hook's run said and printed in a tab, without starting it again.
+    ViewHookRun(String, String),
     /// Take a run off the task for good, rather than leaving it to be resumed.
     DeleteResource(String, String),
     ArmResourceDelete(String),
@@ -504,6 +506,32 @@ pub(crate) fn apply(app: &mut App, action: BoardAction) {
             app.model.board.pending_resource_delete = Some(resource_id);
         }
         BoardAction::CancelResourceDelete => app.model.board.pending_resource_delete = None,
+        BoardAction::ViewHookRun(task_id, run_id) => {
+            app.tasks.spawn(
+                {
+                    let task_id = task_id.clone();
+                    move |backend| backend.read_trace_of_hook_run(&session_id, &task_id, &run_id)
+                },
+                move |model, result| match result {
+                    Ok(trace) => {
+                        // The editor would stand over the tab. One holding edits stays.
+                        model
+                            .board
+                            .hook_editor
+                            .take_if(|editor| !editor.has_unsaved_edits());
+                        model.board.opened_file = Some(OpenedFile {
+                            file_path: trace.file_path,
+                            task_id,
+                        });
+                    }
+                    // Said in the editor, where it was asked.
+                    Err(error) => match model.board.hook_editor.as_mut() {
+                        Some(editor) => editor.error = Some(format!("{error:#}")),
+                        None => model.report(Err(error), "could not read that run"),
+                    },
+                },
+            );
+        }
         BoardAction::DeleteResource(task_id, resource_id) => {
             app.model.board.pending_resource_delete = None;
             act(app, "could not remove it", move |backend| {

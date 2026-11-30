@@ -218,7 +218,7 @@ fn codex_sessions(repo_path: &Path, home: &Path) -> Result<Vec<AgentSessionView>
 }
 
 /// Every `.jsonl` under `dir`, however deep - codex files sessions by date, `YYYY/MM/DD/`.
-fn collect_jsonl_files(dir: &Path, into: &mut Vec<PathBuf>) {
+pub(super) fn collect_jsonl_files(dir: &Path, into: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };

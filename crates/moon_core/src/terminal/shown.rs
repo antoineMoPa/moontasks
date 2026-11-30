@@ -47,7 +47,7 @@ impl TerminalRegistry {
 
 impl TerminalSession {
     /// What this shell is showing - see [`TerminalRegistry::shown`].
-    pub(super) fn shown(&self, wanted: Shown) -> Result<String> {
+    pub(crate) fn shown(&self, wanted: Shown) -> Result<String> {
         let size = self
             .master
             .lock()

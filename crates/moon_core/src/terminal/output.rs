@@ -35,6 +35,10 @@ impl Scrollback {
         }
         output
     }
+    /// The number of the last chunk printed, which tells whether anything has been since.
+    pub(crate) fn last_sequence(&self) -> u64 {
+        self.sequence
+    }
     pub(super) fn replay(&self) -> Vec<u8> {
         let mut replay = Vec::with_capacity(self.bytes);
         for stretch in self

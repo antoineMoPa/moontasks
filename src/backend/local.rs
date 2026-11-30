@@ -301,6 +301,15 @@ impl Backend for LocalBackend {
         moontasks::hooks::run_hook_now(&self.state, session_id, request.clone())
     }
 
+    fn read_trace_of_hook_run(
+        &self,
+        session_id: &str,
+        task_id: &str,
+        run_id: &str,
+    ) -> Result<moontasks::hooks::HookRunTrace> {
+        moontasks::hooks::read_trace_of_hook_run(&self.state, session_id, task_id, run_id)
+    }
+
     fn remove_hook(
         &self,
         session_id: &str,

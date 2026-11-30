@@ -3,7 +3,7 @@
 //! [`crate::moontasks::hooks`] - so what is typed here and what is in the file are one thing.
 //!
 //! It stands over the board until it is saved, removed, or let go of with Escape or a click
-//! anywhere else.
+//! anywhere else. Letting go of one with unsaved edits asks first.
 
 use egui::{Align2, Context, Id, Rect, RichText, TextEdit, Ui, vec2};
 
@@ -40,6 +40,17 @@ pub(crate) enum HookEditorTarget {
     Schedule(Option<String>),
 }
 
+/// What of a hook is typed and picked, as it was when its editor opened.
+#[derive(PartialEq)]
+struct HookFields {
+    name: String,
+    every: ScheduleEvery,
+    at: String,
+    start: AgentKind,
+    harness: Option<String>,
+    prompt: String,
+}
+
 /// The hook being edited, as it is being typed.
 pub(crate) struct HookEditor {
     pub(crate) target: HookEditorTarget,
@@ -52,6 +63,10 @@ pub(crate) struct HookEditor {
     prompt: String,
     /// Whether the hook is saved already, which is what has a file to remove.
     saved_before: bool,
+    /// The fields nobody has edited yet: anything else is an unsaved edit.
+    opened_with: Option<HookFields>,
+    /// Whether it was let go of with unsaved edits, and is asking what to do with them.
+    asking_to_discard: bool,
     /// The pill it was opened from, which it stands under.
     anchor: Rect,
     /// What the last save or removal was refused with.
@@ -64,9 +79,34 @@ pub(crate) struct HookEditor {
     focus_title: bool,
 }
 
+impl HookEditor {
+    fn copy_fields(&self) -> HookFields {
+        HookFields {
+            name: self.name.clone(),
+            every: self.every,
+            at: self.at.clone(),
+            start: self.start,
+            harness: self.harness.clone(),
+            prompt: self.prompt.clone(),
+        }
+    }
+
+    pub(crate) fn has_unsaved_edits(&self) -> bool {
+        self.opened_with
+            .as_ref()
+            .is_some_and(|opened_with| *opened_with != self.copy_fields())
+    }
+}
+
 /// Open the editor of a hook under the pill it was pressed on - or put it away, if that hook's
-/// editor is the one open.
+/// editor is the one open. An editor with unsaved edits stays, and asks about them.
 pub(crate) fn open_hook_editor(app: &mut App, target: HookEditorTarget, anchor: Rect) {
+    if let Some(open) = app.model.board.hook_editor.as_mut()
+        && open.has_unsaved_edits()
+    {
+        open.asking_to_discard = true;
+        return;
+    }
     if app
         .model
         .board
@@ -91,6 +131,8 @@ pub(crate) fn open_hook_editor(app: &mut App, target: HookEditorTarget, anchor: 
         harness: None,
         prompt: String::new(),
         saved_before: false,
+        opened_with: None,
+        asking_to_discard: false,
         anchor,
         error: None,
         opened_on_frame: 0,
@@ -122,6 +164,7 @@ pub(crate) fn open_hook_editor(app: &mut App, target: HookEditorTarget, anchor: 
             editor.focus_title = true;
         }
     }
+    editor.opened_with = Some(editor.copy_fields());
     app.model.board.hook_editor = Some(editor);
 }
 
@@ -237,7 +280,13 @@ pub(super) fn draw(
                 .is_some_and(|pos| !area.response.rect.contains(pos))
     });
     let escaped = ctx.input(|input| input.key_pressed(egui::Key::Escape));
-    if close || escaped || (clicked_elsewhere && frame_nr != editor.opened_on_frame) {
+    let let_go = escaped || (clicked_elsewhere && frame_nr != editor.opened_on_frame);
+    if close {
+        app.model.board.hook_editor = None;
+    } else if let_go && editor.has_unsaved_edits() {
+        // Escape answers the question it asked: the edits are kept.
+        editor.asking_to_discard = !(escaped && editor.asking_to_discard);
+    } else if let_go {
         app.model.board.hook_editor = None;
     }
 }
@@ -435,17 +484,26 @@ fn draw_contents(
     }
 
     let mut close = false;
+    // Edits typed back to what was saved leave nothing to ask about.
+    editor.asking_to_discard &= editor.has_unsaved_edits();
+    if editor.asking_to_discard {
+        ui.horizontal(|ui| {
+            muted(ui, "unsaved changes", palette);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                draw_save_button(ui, editor, palette, actions);
+                if widgets::quiet_button(ui, "[keep editing]").clicked() {
+                    editor.asking_to_discard = false;
+                }
+                close = widgets::quiet_button_colored(ui, "[discard]", palette.warn)
+                    .on_hover_text("Close without saving")
+                    .clicked();
+            });
+        });
+        return close;
+    }
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if widgets::quiet_button_colored(ui, "[save]", palette.accent).clicked() {
-                match request_to_save(editor) {
-                    Ok(request) => {
-                        editor.error = None;
-                        actions.push(BoardAction::SaveHook(request));
-                    }
-                    Err(error) => editor.error = Some(error),
-                }
-            }
+            draw_save_button(ui, editor, palette, actions);
             if let Some(removal) = request_to_remove(editor)
                 && widgets::quiet_button_colored(ui, "[remove]", palette.muted)
                     .on_hover_text("Take this hook off the board, and its file with it")
@@ -461,6 +519,24 @@ fn draw_contents(
         });
     });
     close
+}
+
+fn draw_save_button(
+    ui: &mut Ui,
+    editor: &mut HookEditor,
+    palette: &Palette,
+    actions: &mut Vec<BoardAction>,
+) {
+    if !widgets::quiet_button_colored(ui, "[save]", palette.accent).clicked() {
+        return;
+    }
+    match request_to_save(editor) {
+        Ok(request) => {
+            editor.error = None;
+            actions.push(BoardAction::SaveHook(request));
+        }
+        Err(error) => editor.error = Some(error),
+    }
 }
 
 fn muted(ui: &mut Ui, text: &str, palette: &Palette) {

@@ -14,6 +14,7 @@ mod board_day_lines;
 mod board_days_work;
 mod board_done_closes_review;
 mod board_drag;
+mod board_hook_traces;
 mod board_hooks;
 mod board_new_task_pane;
 mod board_offscreen_cards;

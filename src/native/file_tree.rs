@@ -24,6 +24,7 @@ use web_time::Instant;
 use crate::{
     api::{SearchProgress, SearchScope, SessionPayload, folders::RepoEntry},
     backend::SearchListener,
+    moontasks::hooks::is_log_of_hook_run,
     native::{
         app::App,
         panes::Pane,
@@ -42,6 +43,8 @@ const LISTED_FOR: Duration = Duration::from_secs(4);
 
 pub(crate) struct FileTree {
     pub(crate) shown: bool,
+    /// Shown beside a hook run's log, which opens without it: a log is read, not browsed from.
+    pub(crate) shown_beside_logs: bool,
     pub(crate) width: f32,
     pub(crate) show_ignored: bool,
     /// What is typed over the tree. Empty: the tree as it is.
@@ -55,6 +58,7 @@ impl Default for FileTree {
     fn default() -> Self {
         Self {
             shown: true,
+            shown_beside_logs: false,
             width: STARTING_WIDTH,
             show_ignored: false,
             filter: String::new(),
@@ -192,7 +196,10 @@ pub(crate) fn follow(app: &mut App, ctx: &egui::Context) {
     let over_a_file = in_front.is_some();
     if let Some(shown) = &in_front {
         // Unfolds the tree down to the file the frame it comes forward; the tabs draw it.
-        app.reveal_in_tree(&shown.session_id, &shown.file_path);
+        // A log the tree is not beside leaves the other tabs' folders as they were.
+        if !is_log_of_hook_run(&shown.file_path) || app.model.file_tree.shown_beside_logs {
+            app.reveal_in_tree(&shown.session_id, &shown.file_path);
+        }
     }
     app.model.file_tree.history.saw_in_front(in_front);
     if over_a_file {
@@ -207,6 +214,26 @@ pub(crate) fn follow(app: &mut App, ctx: &egui::Context) {
         } else if forward {
             app.step_through_files(1);
         }
+    }
+}
+
+impl FileTree {
+    pub(crate) fn is_shown_beside(&self, file_path: &str) -> bool {
+        if is_log_of_hook_run(file_path) {
+            self.shown_beside_logs
+        } else {
+            self.shown
+        }
+    }
+
+    /// Show the tree, or put it away: on every log, or on every other file tab.
+    pub(crate) fn toggle_beside(&mut self, file_path: &str) {
+        let shown = if is_log_of_hook_run(file_path) {
+            &mut self.shown_beside_logs
+        } else {
+            &mut self.shown
+        };
+        *shown = !*shown;
     }
 }
 

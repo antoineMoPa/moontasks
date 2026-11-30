@@ -21,28 +21,32 @@ use crate::{
 
 use super::{CARDS, click_at, seeded_fixture, settle, type_letter};
 
-const QA_HOOK: &str = ".moontasks/hooks/columns/in_progress.md";
+pub(super) const QA_HOOK: &str = ".moontasks/hooks/columns/in_progress.md";
 
 /// A window on a board of the three cards, its hooks started the way a real window's are, and
 /// what it has read of them.
-struct HookedBoard {
-    harness: Harness<'static>,
-    seen: Arc<Mutex<Seen>>,
+pub(super) struct HookedBoard {
+    pub(super) harness: Harness<'static>,
+    pub(super) seen: Arc<Mutex<Seen>>,
 }
 
 #[derive(Default)]
-struct Seen {
-    pill: Option<egui::Rect>,
-    hooks_read: bool,
-    editor_open: bool,
+pub(super) struct Seen {
+    pub(super) pill: Option<egui::Rect>,
+    pub(super) hooks_read: bool,
+    pub(super) editor_open: bool,
+    /// The files open in tabs.
+    pub(super) open_files: Vec<String>,
+    /// Whether file tabs other than a run's log have the file tree.
+    pub(super) file_tree_shown: bool,
     /// How many cards the board has in the hooked column.
-    hooked_column_cards: usize,
+    pub(super) hooked_column_cards: usize,
     /// What the open editor says went wrong, if anything.
-    editor_error: Option<String>,
+    pub(super) editor_error: Option<String>,
     run_marks: Vec<String>,
 }
 
-fn hooked_board(root: &Path, render: bool) -> HookedBoard {
+pub(super) fn hooked_board(root: &Path, render: bool) -> HookedBoard {
     for (task_id, title, created) in CARDS {
         let folder = root.join(format!(".moontasks/{task_id}"));
         std::fs::create_dir_all(&folder).unwrap();
@@ -92,6 +96,16 @@ fn hooked_board(root: &Path, render: bool) -> HookedBoard {
             .read_response(column_pill_id(&ColumnId::new("in_progress")))
             .map(|response| response.rect);
         seen.hooks_read = !app.model.board.hooks.columns.is_empty();
+        seen.open_files = app
+            .model
+            .layout
+            .panes()
+            .filter_map(|(_, pane)| match pane {
+                crate::native::panes::Pane::File { file_path, .. } => Some(file_path.clone()),
+                _ => None,
+            })
+            .collect();
+        seen.file_tree_shown = app.model.file_tree.shown;
         seen.editor_open = app.model.board.hook_editor.is_some();
         seen.hooked_column_cards = app
             .model
@@ -119,7 +133,7 @@ fn hooked_board(root: &Path, render: bool) -> HookedBoard {
 }
 
 /// Where a screenshot is left for a person to look at, when `MOON_HOOKS_SHOTS` names a folder.
-fn leave_a_screenshot(harness: &mut Harness<'_>, name: &str) {
+pub(super) fn leave_a_screenshot(harness: &mut Harness<'_>, name: &str) {
     let Ok(dir) = std::env::var("MOON_HOOKS_SHOTS") else {
         return;
     };

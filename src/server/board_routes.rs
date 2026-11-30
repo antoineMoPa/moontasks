@@ -77,6 +77,18 @@ pub(super) async fn run_hook_now(
     Ok(Json(started))
 }
 
+pub(super) async fn read_trace_of_hook_run(
+    AxumPath((session_id, task_id, run_id)): AxumPath<(String, String, String)>,
+    State(state): State<AppState>,
+) -> Result<Json<moontasks::hooks::HookRunTrace>, AppError> {
+    mark_activity(&state);
+    let trace = core_session_work(state, session_id, move |state, session_id| {
+        moontasks::hooks::read_trace_of_hook_run(state, session_id, &task_id, &run_id)
+    })
+    .await?;
+    Ok(Json(trace))
+}
+
 pub(super) async fn remove_hook(
     AxumPath(session_id): AxumPath<String>,
     State(state): State<AppState>,

@@ -97,6 +97,7 @@ struct Watch {
 
 fn look_at_open_boards(state: &AppState, watch: &mut Watch) {
     close_hook_runs_that_are_done(state);
+    super::outputs::write_outputs_of_open_runs();
     for (repo_path, session_id) in open_boards(state) {
         if let Err(error) = look_at_board(state, &session_id, &repo_path, watch) {
             write_log_line(

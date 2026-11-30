@@ -240,6 +240,14 @@ pub(crate) trait Backend: Send + Sync + 'static {
         session_id: &str,
         request: &crate::moontasks::hooks::RunHookNowRequest,
     ) -> Result<crate::moontasks::hooks::HookRunStarted>;
+    /// Ready what a hook's run said and printed to be read, and answer the file it is in.
+    /// Starts nothing.
+    fn read_trace_of_hook_run(
+        &self,
+        session_id: &str,
+        task_id: &str,
+        run_id: &str,
+    ) -> Result<crate::moontasks::hooks::HookRunTrace>;
     /// Take a hook off the board.
     fn remove_hook(
         &self,

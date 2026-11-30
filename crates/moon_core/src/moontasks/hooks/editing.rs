@@ -19,7 +19,10 @@ use crate::{
 /// Every hook on the session's board.
 pub fn list_hooks(state: &AppState, session_id: &str) -> Result<BoardHooks> {
     let repo_path = repo_of_session(state, session_id)?;
-    Ok(read_board_hooks(&repo_path))
+    Ok(BoardHooks {
+        kept_runs: super::outputs::list_kept_runs(&repo_path),
+        ..read_board_hooks(&repo_path)
+    })
 }
 
 /// Write a hook, in place of the one it replaces.

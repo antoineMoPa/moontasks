@@ -319,6 +319,11 @@ impl TerminalSession {
         *self.exited.borrow()
     }
 
+    /// Whether the program is gone, its session kept or not: it prints nothing more.
+    pub(crate) fn is_over(&self) -> bool {
+        self.has_exited() || self.child_ended.load(Ordering::Relaxed)
+    }
+
     // A window on this machine drives the pty directly; a remote one goes through the
     // websocket.
     pub fn write_input(&self, data: &[u8]) -> anyhow::Result<()> {

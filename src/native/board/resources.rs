@@ -436,6 +436,12 @@ pub(super) fn draw_resource(
                     palette,
                     "[really close]",
                     match (is_shell, resource.going_elsewhere_in) {
+                        (true, _) if resource.started_by_hook.is_some() && resource.running => {
+                            "this ends the shell; what it printed stays in its hook's past sessions"
+                        }
+                        (true, _) if resource.started_by_hook.is_some() => {
+                            "this takes the run off for good, and what it printed with it"
+                        }
                         (true, _) => "this ends the shell, and its scrollback goes with it",
                         (false, None) => "this ends the run and takes it off the task for good",
                         (false, Some(_)) => {
@@ -454,7 +460,8 @@ pub(super) fn draw_resource(
             }
             let close = close_button(ui, palette).on_hover_text(
                 match (is_shell, resource.running, resource.going_elsewhere_in) {
-                    (true, ..) => "Close this shell",
+                    (true, false, _) => "Take this run and what it printed away",
+                    (true, true, _) => "Close this shell",
                     (false, _, Some(_)) => "Take this run off the task, where it goes on going",
                     (false, true, None) => "End this run and take it off the task",
                     (false, false, None) => "Take this run off the task",
@@ -462,6 +469,18 @@ pub(super) fn draw_resource(
             );
             if card.pressed(&close) {
                 actions.push(BoardAction::ArmResourceDelete(resource.id.clone()));
+            }
+            // `when` is what a hook's `past sessions` says, and only there is a run viewed: on a
+            // card, a run that is going is opened instead.
+            if when.is_some() {
+                let view = widgets::quiet_button_colored(ui, "view", palette.accent_2)
+                    .on_hover_text("Read what this run did, without starting it again");
+                if card.pressed(&view) {
+                    actions.push(BoardAction::ViewHookRun(
+                        task.id.to_string(),
+                        resource.id.clone(),
+                    ));
+                }
             }
             if resource.running && !is_shell {
                 let stop = widgets::quiet_button_colored(ui, "stop", palette.muted)

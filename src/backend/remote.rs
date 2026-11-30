@@ -391,6 +391,18 @@ impl Backend for RemoteBackend {
         self.post_json(&format!("/api/session/{session_id}/hooks/run-now"), request)
     }
 
+    fn read_trace_of_hook_run(
+        &self,
+        session_id: &str,
+        task_id: &str,
+        run_id: &str,
+    ) -> Result<crate::moontasks::hooks::HookRunTrace> {
+        self.post_json(
+            &format!("/api/session/{session_id}/tasks/{task_id}/resources/{run_id}/trace"),
+            &json!({}),
+        )
+    }
+
     fn remove_hook(
         &self,
         session_id: &str,

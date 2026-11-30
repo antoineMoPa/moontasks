@@ -31,6 +31,8 @@ mod firing;
 #[cfg(not(target_arch = "wasm32"))]
 mod network;
 #[cfg(not(target_arch = "wasm32"))]
+mod outputs;
+#[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod running_now;
@@ -45,6 +47,10 @@ pub(crate) use ending::note_hook_agent_run;
 pub(crate) use files::split_front_matter;
 #[cfg(not(target_arch = "wasm32"))]
 pub use network::turn_off_network_check;
+#[cfg(not(target_arch = "wasm32"))]
+pub use outputs::read_trace_of_hook_run;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use outputs::{keep_output_of_run, remove_kept_run};
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{note_window_focus, start_hook_runner};
 #[cfg(not(target_arch = "wasm32"))]
@@ -64,6 +70,8 @@ pub const HOOK_RUNS_IN_A_ROW_CAP: u32 = 5;
 pub const HOOKS_DIR_NAME: &str = "hooks";
 /// Under [`HOOKS_DIR_NAME`], the folder of column hooks, one file per column.
 pub const COLUMN_HOOKS_DIR_NAME: &str = "columns";
+/// Under [`HOOKS_DIR_NAME`], the folder of what the hooks' runs said and printed.
+pub const OUTPUTS_DIR_NAME: &str = "outputs";
 /// Under [`HOOKS_DIR_NAME`], the folder of the board's schedules, one file per schedule.
 pub const SCHEDULES_DIR_NAME: &str = "board";
 
@@ -249,6 +257,36 @@ pub struct BoardHooks {
     /// the board says so rather than leaving someone to wonder why.
     #[serde(default)]
     pub unreadable: Vec<String>,
+    /// The hooks' shells and harness commands, whose output is kept - see `outputs`.
+    #[serde(default)]
+    pub kept_runs: Vec<KeptHookRun>,
+}
+
+/// A run a hook started that no card records - a shell, or a harness's own command - kept with
+/// what it printed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptHookRun {
+    /// Its terminal's id, which is the run's on the board while it goes.
+    pub id: String,
+    pub task_id: String,
+    pub task_title: String,
+    /// What the run was called.
+    pub name: String,
+    pub hook_label: String,
+    pub started_at_unix: u64,
+}
+
+/// Where the trace of a hook's run is read, as the file pane addresses it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HookRunTrace {
+    pub file_path: String,
+}
+
+/// Whether the file pane's `file_path` is what a hook's run said or printed - see `outputs`.
+pub fn is_log_of_hook_run(file_path: &str) -> bool {
+    file_path
+        .replace('\\', "/")
+        .contains(&format!(".moontasks/{HOOKS_DIR_NAME}/{OUTPUTS_DIR_NAME}/"))
 }
 
 impl BoardHooks {

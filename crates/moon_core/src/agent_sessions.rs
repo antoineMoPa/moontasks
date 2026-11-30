@@ -20,6 +20,8 @@ mod logins;
 mod on_disk;
 #[cfg(not(target_arch = "wasm32"))]
 mod open_now;
+#[cfg(not(target_arch = "wasm32"))]
+mod traces;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use homes::{AgentHome, person_who_started};
@@ -29,6 +31,8 @@ pub use logins::{agent_options_for, availability_for, availability_in};
 pub use on_disk::list_for_session;
 #[cfg(not(target_arch = "wasm32"))]
 pub use open_now::OpenSessions;
+#[cfg(not(target_arch = "wasm32"))]
+pub use traces::read_session_trace;
 
 use serde::{Deserialize, Serialize};
 

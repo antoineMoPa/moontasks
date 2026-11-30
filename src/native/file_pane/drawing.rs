@@ -6,10 +6,13 @@ use egui_frames::PaneId;
 use egui_moon_code_ide::LspPosition;
 use egui_moon_editor::EditorRequest;
 
-use crate::native::{
-    app::App,
-    theme::{Palette, SMALL_SIZE},
-    widgets,
+use crate::{
+    moontasks::hooks::is_log_of_hook_run,
+    native::{
+        app::App,
+        theme::{Palette, SMALL_SIZE},
+        widgets,
+    },
 };
 
 use super::{is_markdown, json_tree, markdown_page::PageLook};
@@ -44,7 +47,7 @@ impl App {
         file_path: &str,
         revision: Option<&str>,
     ) {
-        if !self.model.file_tree.shown {
+        if !self.model.file_tree.is_shown_beside(file_path) {
             self.draw_file_body(ui, pane_id, session_id, file_path, revision);
             return;
         }
@@ -311,20 +314,23 @@ impl App {
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                             // First, so it is where it is whether the tree is shown or not:
                             // the tree is shared by every file tab, so put away here it is put
-                            // away on all of them.
-                            let tree_shown = self.model.file_tree.shown;
+                            // away on all of them - but for the hook runs' logs, which have it
+                            // put away among themselves.
+                            let tree_shown = self.model.file_tree.is_shown_beside(file_path);
                             if widgets::quiet_button(
                                 ui,
                                 if tree_shown { "[hide files]" } else { "[files]" },
                             )
-                            .on_hover_text(if tree_shown {
+                            .on_hover_text(if is_log_of_hook_run(file_path) {
+                                "Show the repo's files in a tree beside the hooks' logs, or put it away"
+                            } else if tree_shown {
                                 "Put the tree of the repo's files away, on every file tab"
                             } else {
                                 "Show the repo's files in a tree beside the text, on every file tab"
                             })
                             .clicked()
                             {
-                                self.model.file_tree.shown = !tree_shown;
+                                self.model.file_tree.toggle_beside(file_path);
                             }
                             ui.add(
                                 egui::Label::new(RichText::new(&shown_path).strong())

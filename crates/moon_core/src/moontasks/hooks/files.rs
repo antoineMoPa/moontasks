@@ -51,7 +51,7 @@ pub(super) fn schedule_path(repo_path: &Path, name: &str) -> Result<PathBuf> {
 }
 
 /// A hook's name is a file's name, so it cannot climb out of its folder or hide.
-fn ensure_plain_file_name(name: &str) -> Result<()> {
+pub(super) fn ensure_plain_file_name(name: &str) -> Result<()> {
     if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\']) {
         bail!("{name:?} cannot name a hook file");
     }

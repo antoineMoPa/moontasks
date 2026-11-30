@@ -12,7 +12,11 @@
 use egui::{RichText, ScrollArea, Ui};
 
 use crate::{
-    moontasks::{BoardTaskView, RunsOf, TaskResourceKind, TaskResourceView, TaskView, store},
+    api::AgentKind,
+    moontasks::{
+        BoardTaskView, RunsOf, TaskResourceKind, TaskResourceView, TaskView, hooks::KeptHookRun,
+        store,
+    },
     native::{
         app::App,
         board::{
@@ -71,8 +75,45 @@ pub(crate) fn collect_runs_of_hook(app: &App, hook_label: &str) -> Vec<PastHookR
                 })
         })
         .collect();
+    // A hook's shells and harness commands that have ended are on no card, only kept.
+    let kept = board
+        .hooks
+        .kept_runs
+        .iter()
+        .filter(|kept| kept.hook_label == hook_label)
+        .filter(|kept| runs.iter().all(|listed| listed.run.id != kept.id))
+        .map(list_kept_run)
+        .collect::<Vec<_>>();
+    runs.extend(kept);
     runs.sort_by_key(|past| std::cmp::Reverse(past.run.started_at_unix));
     runs
+}
+
+/// A kept run as the list draws it: a shell that has ended.
+fn list_kept_run(kept: &KeptHookRun) -> PastHookRun {
+    PastHookRun {
+        task_id: kept.task_id.clone(),
+        task_title: kept.task_title.clone(),
+        repo_path: String::new(),
+        run: TaskResourceView {
+            id: kept.id.clone(),
+            kind: TaskResourceKind::Shell,
+            agent: AgentKind::None,
+            label: kept.name.clone(),
+            file_path: None,
+            running: false,
+            going_elsewhere_in: None,
+            quiet_for_secs: None,
+            attention: None,
+            terminal_id: None,
+            resumable: false,
+            started_at_unix: kept.started_at_unix,
+            started_by: None,
+            work_tree: None,
+            started_by_hook: Some(kept.hook_label.clone()),
+            for_review: None,
+        },
+    }
 }
 
 /// Whether any run of the hook called `hook_label` is going, which its pill shows with a dot.
@@ -162,7 +203,6 @@ pub(crate) fn draw_past_sessions(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::AgentKind;
 
     fn run(started_by_hook: Option<&str>, running: bool) -> TaskResourceView {
         TaskResourceView {

@@ -12,8 +12,7 @@
 //! - one whose agent never says it is waiting - Codex, or a harness's command that is no
 //!   agent of moon's - which ends when its program does.
 //!
-//! A hook's shell is left open too: nothing of a shell outlives its pty, so closing it would
-//! take what its commands printed with it.
+//! A hook's shell is left open too: it never says it is done, and may be at a command still.
 
 use std::{collections::BTreeMap, path::PathBuf, sync::Mutex};
 

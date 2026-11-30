@@ -197,9 +197,14 @@ fn start_run(
     // A shell is not written down: nothing survives its pty, so a record of one from a run of
     // moon that has ended is a card entry with nowhere to go. The registry lists the
     // ones that are open, and that is the whole life of a shell.
+    let run_name = name.clone();
+    let run_id = match is_an_agent_run {
+        true => store::new_uuid(),
+        false => terminal_id.clone(),
+    };
     if is_an_agent_run {
         metadata.resources.push(TaskResource {
-            id: store::new_uuid(),
+            id: run_id.clone(),
             kind: TaskResourceKind::Agent,
             agent,
             file_path: None,
@@ -225,6 +230,23 @@ fn start_run(
         }
     } else if let Some(hook) = &hook {
         note_the_hook_of_a_shell(&terminal_id, hook);
+    }
+    if let Some(hook) = &hook {
+        let unrecorded = (!is_an_agent_run).then(|| crate::moontasks::hooks::KeptHookRun {
+            id: run_id.clone(),
+            task_id: task_id.to_string(),
+            task_title: metadata.title.clone(),
+            name: run_name,
+            hook_label: hook.label.clone(),
+            started_at_unix: store::now_unix(),
+        });
+        crate::moontasks::hooks::keep_output_of_run(
+            state,
+            &repo_path,
+            &terminal_id,
+            &run_id,
+            unrecorded.as_ref(),
+        );
     }
     if hook.is_none() && request.moves_to_in_progress {
         move_to_in_progress(state, &repo_path, task_id, &metadata)?;
@@ -575,6 +597,10 @@ pub fn delete_resource(
 ) -> Result<()> {
     let repo_path = repo_of(state, session_id)?;
     if close_shell(state, &repo_path, task_id, resource_id) {
+        return Ok(());
+    }
+    // A hook's shell that has ended is only what was kept of it.
+    if crate::moontasks::hooks::remove_kept_run(&repo_path, resource_id)? {
         return Ok(());
     }
     let mut metadata = store::read_task(&repo_path, task_id)?;

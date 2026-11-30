@@ -252,10 +252,15 @@ for a schedule - marked with the hook that started it, and opened like any other
 - A hook's agent run is closed once the agent has finished its turn (Claude says so after a
   minute at its box), and can be resumed from `past sessions`. A run asking a question or a
   permission stays open, and so does one you typed into: it is yours to close. Codex never says
-  it has finished, and a hook's shell would lose its output: those stay open until closed.
+  it has finished, and nor does a hook's shell: those stay open until closed.
 - A hook run that has ended leaves the board, so an hourly schedule does not fill it up. Its
   hook's editor lists every run under `past sessions`, newest first, in the same rows a card
   draws its runs in, each marked with when it started. The pill shows a green dot while one of its runs is going.
+- `view` on a past session opens what it did in a tab, starting nothing: Claude, Codex, Pi and
+  Minerve from their own transcripts; a shell, a harness's command or OpenCode from what it
+  printed, kept in `.moontasks/hooks/outputs/` for the last 200 runs. It opens without the file
+  tree; `[files]` shows it.
+- A hook's editor with unsaved edits asks before it closes, on Escape or a click elsewhere.
 
 ## Harnesses
 

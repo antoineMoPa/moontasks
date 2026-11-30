@@ -419,3 +419,45 @@ fn a_hooks_agent_run_asking_a_question_or_taken_up_by_a_person_stays_open() {
         "a run somebody typed into is theirs to close"
     );
 }
+
+/// A shell is gone with its pty, and what it printed is kept until its run is taken away.
+#[cfg(unix)]
+#[test]
+fn what_a_hooks_run_printed_outlives_it_until_it_is_taken_away() {
+    use super::{KeptHookRun, outputs};
+    let repo = Fixture::new("hooks-output-kept");
+    let state = crate::api::AppState::for_a_test(Arc::new(Mutex::new(std::time::Instant::now())));
+    let terminal_id =
+        crate::terminal::tests::spawn_fake_claude(&state.terminals, "#!/bin/sh\necho all-green\n");
+    let run = KeptHookRun {
+        id: terminal_id.clone(),
+        task_id: "a-card".to_string(),
+        task_title: "A card".to_string(),
+        name: "shell - 1".to_string(),
+        hook_label: "QA".to_string(),
+        started_at_unix: 1,
+    };
+    outputs::keep_output_of_run(&state, &repo.root, &terminal_id, &run.id, Some(&run));
+    let session = state.terminals.get(&terminal_id);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < deadline && session.as_ref().is_some_and(|s| !s.is_over()) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+
+    outputs::write_outputs_of_open_runs();
+
+    let output = repo
+        .root
+        .join(format!(".moontasks/hooks/outputs/{terminal_id}.txt"));
+    let printed = std::fs::read_to_string(&output).unwrap();
+    assert!(printed.contains("all-green"), "{printed}");
+    assert_eq!(outputs::list_kept_runs(&repo.root), vec![run.clone()]);
+
+    assert!(outputs::remove_kept_run(&repo.root, &run.id).unwrap());
+    assert!(!output.exists());
+    assert_eq!(outputs::list_kept_runs(&repo.root), Vec::new());
+    assert!(
+        outputs::remove_kept_run(&repo.root, "../../board").is_err(),
+        "a run's id names a file of the folder"
+    );
+}
