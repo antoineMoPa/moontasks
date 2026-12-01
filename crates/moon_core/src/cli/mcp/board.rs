@@ -18,10 +18,7 @@ pub const HANDLE_MARK: char = '@';
 
 /// The board of one repo on this machine, as a server started in it sees it.
 pub struct Board {
-    /// The folder the server was started in, which an agent it starts comes up in: the
-    /// board's repo, or a person's own work tree of it.
-    pub folder: PathBuf,
-    /// The checkout the board's folder of tasks is in.
+    /// The repo the board's folder of tasks is in, which an agent it starts comes up in.
     pub repo_path: PathBuf,
     /// The folder of the task whose shell the server was started in, when that task is on
     /// this board: the task a tool is about when it names none, and who a post is from.
@@ -40,11 +37,9 @@ impl Board {
     /// The board of the repo a folder is in, with the task this process was started for
     /// read out of its environment.
     pub fn of_folder(folder: &Path) -> Result<Self> {
-        let folder = project_root(folder)
+        let repo_path = project_root(folder)
             .with_context(|| format!("{} is no folder to serve the board of", folder.display()))?;
-        let repo_path = store::board_checkout(&folder)?;
         Ok(Self::with_own_task(
-            folder,
             repo_path,
             crate::moon_env_var_os(TASK_DIR_ENV_VAR),
         ))
@@ -52,13 +47,12 @@ impl Board {
 
     /// A board, keeping the task folder the shell was told only if it is one of this board's:
     /// a server pointed at another repo with `--repo` speaks for no task of it.
-    pub fn with_own_task(folder: PathBuf, repo_path: PathBuf, task_dir: Option<OsString>) -> Self {
+    pub fn with_own_task(repo_path: PathBuf, task_dir: Option<OsString>) -> Self {
         let own_task_dir = task_dir.filter(|task_dir| {
             TaskOfShell::of("moon mcp", Some(task_dir.as_os_str()))
                 .is_ok_and(|task| is_the_same_folder(&task.repo_path, &repo_path))
         });
         Self {
-            folder,
             repo_path,
             own_task_dir,
         }

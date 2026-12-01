@@ -44,12 +44,7 @@ fn announced(kept: &Kept) -> VisualizationView {
 
 /// Keep what the run announced, on a server that runs everything as itself.
 fn keep_announced(kept: &Kept) -> Result<VisualizationView> {
-    keep_in_task_folder(
-        &kept.repo_path,
-        &kept.task_id,
-        &AgentHome::OfTheServer,
-        announced(kept),
-    )
+    keep_in_task_folder(&kept.repo_path, &kept.task_id, announced(kept))
 }
 
 fn visualizations_on(kept: &Kept) -> Vec<TaskResource> {

@@ -83,13 +83,8 @@ fn folder_named(path: &str) -> Result<PathBuf> {
     Ok(home()?.join(under_home))
 }
 
-/// The home `~` stands for: that of this thread's current user, on a server that
-/// gives each person a Unix user - the server's own is root's there, which nobody else lists -
-/// and that of the account this server runs as everywhere else.
+/// The home `~` stands for: that of the account this server runs as.
 fn home() -> Result<PathBuf> {
-    if let Some(person) = crate::unix_users::current_user() {
-        return Ok(person.unix_user.home);
-    }
     let home = std::env::var_os("HOME")
         .filter(|home| !home.is_empty())
         .context("this server's account has no home folder for ~ to stand for")?;
@@ -103,13 +98,14 @@ fn home() -> Result<PathBuf> {
 /// The path is absolute. A symlink is followed to the file it leads to, since that is the
 /// file a save writes; a path nothing is at yet is placed by its folder, which has to exist.
 pub(crate) fn place_file(state: &AppState, path: &str) -> Result<FilePlaced> {
-    place_file_for_profile(state, path, None)
+    place_file_for_key(state, path, None)
 }
 
-pub(crate) fn place_file_for_profile(
+/// [`place_file`], in a session of the pass key with this user id.
+pub(crate) fn place_file_for_key(
     state: &AppState,
     path: &str,
-    owner: Option<crate::api::SessionOwner>,
+    key: Option<String>,
 ) -> Result<FilePlaced> {
     let named = Path::new(path);
     if !named.is_absolute() {
@@ -134,14 +130,14 @@ pub(crate) fn place_file_for_profile(
         .parent()
         .with_context(|| format!("{path} does not name a file"))?;
 
-    let opened = super::open_session_for_profile(
+    let opened = super::open_session_for_key(
         state,
         OpenSessionRequest {
             repo_path: folder.display().to_string(),
             diff_target: None,
             active_commit: None,
         },
-        owner,
+        key,
     )?;
     let project = crate::api::with_session(state, &opened.session_id, |session| {
         Ok(session.repo_path.clone())

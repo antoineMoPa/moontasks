@@ -108,8 +108,6 @@ fn list_kept_run(kept: &KeptHookRun) -> PastHookRun {
             terminal_id: None,
             resumable: false,
             started_at_unix: kept.started_at_unix,
-            started_by: None,
-            work_tree: None,
             started_by_hook: Some(kept.hook_label.clone()),
             for_review: None,
         },
@@ -218,8 +216,6 @@ mod tests {
             attention: None,
             resumable: true,
             started_at_unix: 0,
-            started_by: None,
-            work_tree: None,
             started_by_hook: started_by_hook.map(str::to_string),
             for_review: None,
         }

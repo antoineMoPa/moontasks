@@ -2,12 +2,11 @@
 //! and agents running on them, the project's commands, and the settings every window shares.
 //!
 //! The board and the project file are the project's, so each of their routes does its work
-//! through [`session_work`], as the person the session belongs to. The settings are the
-//! server's own file, read and changed as the server.
+//! through [`session_work`]. The settings are the server's own file.
 
 use anyhow::Result;
 use axum::{
-    Extension, Json,
+    Json,
     extract::{Path as AxumPath, State},
 };
 
@@ -185,16 +184,12 @@ pub(super) async fn settings(State(state): State<AppState>) -> Json<crate::setti
     Json(crate::settings::served(&state))
 }
 
-/// The models `opencode` can run with, for the settings page. Asked as whoever the request
-/// was let in as: the list is what their own `opencode` is logged in to.
+/// The models `opencode` can run with, for the settings page.
 pub(super) async fn opencode_models(
     State(state): State<AppState>,
-    State(profiles): State<super::profiles::Profiles>,
-    Extension(user): Extension<super::users::UserId>,
 ) -> Result<Json<Vec<String>>, AppError> {
     mark_activity(&state);
-    let person = profiles.session_owner(&user)?.person;
-    let models = super::for_person(person, crate::opencode::models).await?;
+    let models = super::run_off_the_async_workers(crate::opencode::models).await?;
     Ok(Json(models))
 }
 

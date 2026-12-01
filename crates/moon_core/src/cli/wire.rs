@@ -135,11 +135,7 @@ pub fn post(tags: &[String], message: &str, task_dir: Option<OsString>) -> Resul
     let handle = handles::handle_of(&sender.task_id, &folders);
 
     if tags.is_empty() {
-        // The file is written here, by this command, so whose agent this is comes from what
-        // the shell was told. A direct message is signed by the server that types it.
-        let person = instances::shell_person();
-        let signed = wire::from_the_agent_of(person.as_deref(), message);
-        broadcasts::post(&sender.repo_path, &handle, &signed)?;
+        broadcasts::post(&sender.repo_path, &handle, message)?;
         return Ok(format!(
             "posted as {TAG_MARK}{handle} to {}\n",
             broadcasts::file_path(&sender.repo_path).display()

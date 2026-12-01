@@ -163,12 +163,9 @@ pub fn new_task(title: &str, appears_on: Option<Date>) -> Result<()> {
     Ok(())
 }
 
-/// The repo whose board `new` and `list` are about: the one this shell is in - or, for a
-/// person in a work tree of their own, the checkout the board everybody has is in.
+/// The repo whose board `new` and `list` are about: the one this shell is in.
 fn repo_of_this_shell() -> Result<PathBuf> {
-    store::board_checkout(&project_root(
-        &env::current_dir().context("failed to read the current directory")?,
-    )?)
+    project_root(&env::current_dir().context("failed to read the current directory")?)
 }
 
 pub fn list_tasks() -> Result<()> {

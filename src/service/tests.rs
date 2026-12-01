@@ -354,10 +354,10 @@ fn a_folder_that_is_no_repo_opens_with_an_empty_review() {
 }
 
 #[test]
-fn browser_profiles_keep_review_state_and_workspace_shells_separate() {
+fn pass_keys_keep_review_state_and_workspace_shells_separate() {
     let repo = served_repo("profiles");
     let open = |namespace: &str| {
-        open_session_for_profile(
+        open_session_for_key(
             &repo.state,
             OpenSessionRequest {
                 repo_path: repo.repo_path.display().to_string(),
@@ -369,8 +369,8 @@ fn browser_profiles_keep_review_state_and_workspace_shells_separate() {
         .unwrap()
         .session_id
     };
-    let alice = open("github:1");
-    let bob = open("github:2");
+    let alice = open("key:1");
+    let bob = open("key:2");
     assert_ne!(alice, bob);
     assert_ne!(alice, repo.session_id);
     crate::api::with_session(&repo.state, &alice, |session| {
@@ -380,7 +380,7 @@ fn browser_profiles_keep_review_state_and_workspace_shells_separate() {
         Ok(())
     })
     .unwrap();
-    assert_eq!(open("github:1"), alice);
+    assert_eq!(open("key:1"), alice);
     crate::api::with_session(&repo.state, &bob, |session| {
         assert!(session.comments.is_empty());
         Ok(())
@@ -391,25 +391,25 @@ fn browser_profiles_keep_review_state_and_workspace_shells_separate() {
     assert_eq!(
         repo.state
             .terminals
-            .terminal_ids_for_owner(Some("workspace:github:1")),
+            .terminal_ids_for_owner(Some("workspace:key:1")),
         vec![shell.clone()]
     );
     assert!(
         repo.state
             .terminals
-            .terminal_ids_for_owner(Some("workspace:github:2"))
+            .terminal_ids_for_owner(Some("workspace:key:2"))
             .is_empty()
     );
     assert!(repo.state.terminals.terminal_ids().is_empty());
     let file = repo.repo_path.join("lib.rs").display().to_string();
     assert_eq!(
-        place_file_for_profile(&repo.state, &file, Some("github:1".into()))
+        place_file_for_key(&repo.state, &file, Some("key:1".into()))
             .unwrap()
             .session_id,
         alice
     );
     assert_eq!(
-        place_file_for_profile(&repo.state, &file, Some("github:2".into()))
+        place_file_for_key(&repo.state, &file, Some("key:2".into()))
             .unwrap()
             .session_id,
         bob
@@ -421,13 +421,13 @@ fn browser_profiles_keep_review_state_and_workspace_shells_separate() {
     assert!(
         repo.state
             .terminals
-            .activity_visible_to(&shell, Some("workspace:github:1"))
+            .activity_visible_to(&shell, Some("workspace:key:1"))
     );
     assert!(
         !repo
             .state
             .terminals
-            .activity_visible_to(&shell, Some("workspace:github:2"))
+            .activity_visible_to(&shell, Some("workspace:key:2"))
     );
     assert!(!repo.state.terminals.activity_visible_to(&shell, None));
     let shared = repo
@@ -441,12 +441,12 @@ fn browser_profiles_keep_review_state_and_workspace_shells_separate() {
     assert!(
         repo.state
             .terminals
-            .activity_visible_to(&shared, Some("workspace:github:1"))
+            .activity_visible_to(&shared, Some("workspace:key:1"))
     );
     assert!(
         repo.state
             .terminals
-            .activity_visible_to(&shared, Some("workspace:github:2"))
+            .activity_visible_to(&shared, Some("workspace:key:2"))
     );
     repo.state.terminals.remove(&shared);
     repo.state.terminals.remove(&shell);

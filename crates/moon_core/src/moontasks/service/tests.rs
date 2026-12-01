@@ -1,4 +1,4 @@
-use super::resources::{Fillings, folder_a_run_went_in, write_task_files};
+use super::resources::{Fillings, write_task_files};
 use super::*;
 
 /// A run's fillings, without the brief file a real one writes.
@@ -544,12 +544,9 @@ fn a_finished_agent_is_cleared_without_moving_its_task() {
             agent_session_id: None,
             name: None,
             started_at_unix: 0,
-            started_by: None,
-            work_tree: None,
             started_by_hook: None,
             for_review: None,
         }],
-        made_by: None,
         appears_on: None,
         hook_runs_in_a_row: 0,
     };
@@ -587,12 +584,9 @@ fn a_finished_agent_leaves_a_task_where_the_user_put_it() {
             agent_session_id: None,
             name: None,
             started_at_unix: 0,
-            started_by: None,
-            work_tree: None,
             started_by_hook: None,
             for_review: None,
         }],
-        made_by: None,
         appears_on: None,
         hook_runs_in_a_row: 0,
     };
@@ -631,12 +625,9 @@ fn a_run_held_by_another_running_moon_is_left_alone_until_that_moon_exits() {
             agent_session_id: None,
             name: None,
             started_at_unix: 0,
-            started_by: None,
-            work_tree: None,
             started_by_hook: None,
             for_review: None,
         }],
-        made_by: None,
         appears_on: None,
         hook_runs_in_a_row: 0,
     };
@@ -686,8 +677,6 @@ fn a_task_finished_from_another_moon_keeps_the_run_that_moon_holds() {
         agent_session_id: None,
         name: None,
         started_at_unix: 0,
-        started_by: None,
-        work_tree: None,
         started_by_hook: None,
         for_review: None,
     };
@@ -747,12 +736,9 @@ fn run_of_session(session_id: &str) -> TaskMetadata {
             agent_session_id: Some(session_id.to_string()),
             name: None,
             started_at_unix: 0,
-            started_by: None,
-            work_tree: None,
             started_by_hook: None,
             for_review: None,
         }],
-        made_by: None,
         appears_on: None,
         hook_runs_in_a_row: 0,
     }
@@ -784,7 +770,6 @@ fn a_run_another_moon_holds_is_going_and_not_offered_to_be_resumed() {
     let runs = resources_of(
         &state,
         Path::new("/repo"),
-        Path::new("/repo"),
         "task",
         &held,
         &OpenSessions::default(),
@@ -806,7 +791,7 @@ fn a_session_its_agent_has_open_is_going_and_not_offered_to_be_resumed() {
     let agent = std::os::unix::process::parent_id();
     let view = |open: &OpenSessions| {
         let repo = Path::new("/repo");
-        resources_of(&state, repo, repo, "task", &on_the_task, open).remove(0)
+        resources_of(&state, repo, "task", &on_the_task, open).remove(0)
     };
 
     let open = view(&OpenSessions::said_open(&[(
@@ -832,33 +817,6 @@ fn a_session_its_agent_has_open_is_going_and_not_offered_to_be_resumed() {
     )]));
     assert_eq!(exited.going_elsewhere_in, None);
     assert!(exited.resumable);
-}
-
-/// A run is resumed in the folder it went in: the board's checkout, or the work tree it was
-/// started in - and a work tree that has gone since is refused, not swapped for the checkout.
-#[test]
-fn a_run_is_resumed_in_the_work_tree_it_went_in_or_not_at_all() {
-    let checkout = temp_repo("resumed-in");
-    let mut run = run_of_session("a-session").resources.remove(0);
-
-    assert_eq!(
-        folder_a_run_went_in(&checkout, &run, None).expect("expected the checkout"),
-        checkout
-    );
-
-    let work_tree = temp_repo("resumed-in-a-work-tree");
-    run.work_tree = Some(work_tree.display().to_string());
-    assert_eq!(
-        folder_a_run_went_in(&checkout, &run, None).expect("expected the work tree"),
-        work_tree
-    );
-
-    std::fs::remove_dir_all(&work_tree).expect("failed to remove the work tree");
-    let error = folder_a_run_went_in(&checkout, &run, None).expect_err("expected a refusal");
-    assert!(
-        error.to_string().contains(&work_tree.display().to_string()),
-        "{error}"
-    );
 }
 
 /// The docs are moon's: one changed by hand, or left by an older moon, is written over when

@@ -2,7 +2,6 @@
 //! the same process and the same executable.
 
 pub(crate) mod agent_asks;
-pub(crate) mod agent_logins;
 pub(crate) mod app;
 /// Only where a session can be managed: X11, which is Linux here.
 #[cfg(target_os = "linux")]

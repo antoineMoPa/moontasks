@@ -9,10 +9,7 @@ mod staging_everything;
 
 pub use staging_everything::stage_every_unstaged_path;
 
-pub use repo_side::{
-    commit_run_outcome, commit_run_outcome_personal, commit_state, start_commit_run,
-    start_commit_run_personal,
-};
+pub use repo_side::{commit_run_outcome, commit_state, start_commit_run};
 
 use serde::{Deserialize, Serialize};
 

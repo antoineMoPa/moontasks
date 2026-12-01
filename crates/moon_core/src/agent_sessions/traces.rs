@@ -1,7 +1,7 @@
 //! An agent's session read back as text: what it was told, what it said, the tools it called
 //! and what they answered - so a run that has ended is read without starting its agent again.
 //!
-//! Read off the transcript the agent keeps in its own home - see [`super::AgentHome`]. OpenCode
+//! Read off the transcript the agent keeps under the home directory. OpenCode
 //! keeps none moon reads: its runs are read by what they printed instead.
 
 use std::{
@@ -12,7 +12,7 @@ use std::{
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use super::{AgentHome, on_disk::collect_jsonl_files};
+use super::on_disk::collect_jsonl_files;
 use crate::api::AgentKind;
 
 /// How much of one tool's input or answer a trace holds. A file an agent read whole is not what
@@ -30,29 +30,23 @@ enum TraceEntry {
 
 /// The session `session_id` of `agent`, as markdown. `None` when the agent has no transcript of
 /// it, or one with nothing in it.
-pub fn read_session_trace(
-    agent: AgentKind,
-    session_id: &str,
-    home: &AgentHome,
-) -> Result<Option<String>> {
+pub fn read_session_trace(agent: AgentKind, session_id: &str) -> Result<Option<String>> {
     // It names a file, and comes from a record anything may have written.
     let names_a_file = !session_id.is_empty()
         && session_id
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    let Some(home_dir) = home.dir().filter(|_| names_a_file) else {
+    let Some(home_dir) = super::home_dir().filter(|_| names_a_file) else {
         return Ok(None);
     };
-    home.reading(|| {
-        let Some(path) = find_transcript(agent, session_id, &home_dir) else {
-            return Ok(None);
-        };
-        // Agents write while they run, so the last line may be half of one and is passed over.
-        let bytes =
-            std::fs::read(&path).with_context(|| format!("failed to read {}", path.display()))?;
-        let entries = parse_transcript(agent, &bytes);
-        Ok((!entries.is_empty()).then(|| write_trace(agent, &path, &entries)))
-    })?
+    let Some(path) = find_transcript(agent, session_id, &home_dir) else {
+        return Ok(None);
+    };
+    // Agents write while they run, so the last line may be half of one and is passed over.
+    let bytes =
+        std::fs::read(&path).with_context(|| format!("failed to read {}", path.display()))?;
+    let entries = parse_transcript(agent, &bytes);
+    Ok((!entries.is_empty()).then(|| write_trace(agent, &path, &entries)))
 }
 
 fn find_transcript(agent: AgentKind, session_id: &str, home: &Path) -> Option<PathBuf> {
@@ -65,7 +59,7 @@ fn find_transcript(agent: AgentKind, session_id: &str, home: &Path) -> Option<Pa
         })
     };
     match agent {
-        // Looked for in every project: a run may have gone in a work tree.
+        // Looked for in every project: a run may have gone in another folder.
         AgentKind::Claude => std::fs::read_dir(home.join(".claude/projects"))
             .ok()?
             .filter_map(|entry| entry.ok())
@@ -402,7 +396,7 @@ mod tests {
 
     #[test]
     fn a_session_id_that_is_no_file_name_reads_nothing() {
-        let trace = read_session_trace(AgentKind::Minerve, "../keys", &AgentHome::OfTheServer);
+        let trace = read_session_trace(AgentKind::Minerve, "../keys");
         assert_eq!(trace.expect("expected no error"), None);
     }
 }

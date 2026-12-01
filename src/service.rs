@@ -22,7 +22,7 @@ pub(crate) use files::{
     blame_session_file, create_session_file, find_session_files, search_session_contents,
     session_file, session_file_at, write_session_file,
 };
-pub(crate) use folders::{create_project_folder, list_folder, place_file, place_file_for_profile};
+pub(crate) use folders::{create_project_folder, list_folder, place_file, place_file_for_key};
 pub(crate) use repo_folders::repo_folder;
 pub(crate) use staging::{
     discard_hunk, discard_hunks, stage_all, stage_file, stage_hunk, stage_selection, unstage_file,
@@ -117,7 +117,7 @@ fn unchanged_file_path(
     repo_path.join(pathspec).is_file().then(|| pathspec.clone())
 }
 
-pub(crate) use moon_core::sessions::{open_session, open_session_for_profile};
+pub(crate) use moon_core::sessions::{open_session, open_session_for_key};
 
 /// Everything the review is made of that comes out of git.
 ///
@@ -173,7 +173,7 @@ fn read_git_review(target: &ReviewTarget) -> Result<GitReview> {
 }
 
 pub(crate) fn session_state(state: &AppState, session_id: &str) -> Result<SessionPayload> {
-    let available_agents = crate::agent_sessions::agent_options_for(state, session_id)?;
+    let available_agents = crate::agent::agent_options(state.agent_availability);
     // Git runs between two short holds of the lock rather than under one long one: what the
     // review is of is read off the session, git is asked about it, and the answer is put
     // against the session's comments and dispatches once it is back. Every other call the
@@ -367,10 +367,8 @@ pub(crate) fn commit_history(
 }
 
 pub(crate) fn update_agent(state: &AppState, session_id: &str, agent: AgentKind) -> Result<()> {
-    // Asked before the session is held: it reads the session itself.
-    let availability = crate::agent_sessions::availability_for(state, session_id)?;
     crate::api::with_session(state, session_id, |session| {
-        if !agent_is_available(availability, agent) {
+        if !agent_is_available(state.agent_availability, agent) {
             bail!("selected agent is not available");
         }
         session.selected_agent = agent;

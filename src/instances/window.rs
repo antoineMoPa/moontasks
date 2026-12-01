@@ -408,7 +408,7 @@ fn answer(
             let applications = applications.lock().expect("the applications lock").clone();
             match applications {
                 // A window's shells are its own user's, so nobody in particular asks.
-                Some(applications) => launched(applications.as_ref(), None, &command, &folder),
+                Some(applications) => launched(applications.as_ref(), &command, &folder),
                 None => Answer::Refused {
                     reason: STARTS_NO_PROGRAMS.to_string(),
                 },

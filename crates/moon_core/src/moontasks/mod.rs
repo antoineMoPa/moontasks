@@ -41,9 +41,7 @@ pub struct TaskView {
     /// The task folder itself, so the board can offer it to a shell or a file browser.
     pub dir_path: String,
     /// The folder the task's agents and shells are started in, and that its `review` opens:
-    /// the one this window is open on. That is the repo the board belongs to, except for a
-    /// person in a work tree of their own on a board several people share, whose board is
-    /// the checkout's - see `board_checkout` in the store.
+    /// the repo the board belongs to.
     pub repo_path: String,
     /// What the card is marked with, in the spelling the store keeps - see
     /// [`store::tag_of`].
@@ -132,9 +130,7 @@ pub struct TaskResourceView {
     pub agent: AgentKind,
     pub label: String,
     /// The file a linked file opens, relative to the repo root. `Some` for a file, and for a
-    /// visualization: its copy in the task's folder - named in full where that folder is not
-    /// under [`TaskView::repo_path`], which is a window open on a work tree of the board's
-    /// checkout.
+    /// visualization: its copy in the task's folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_path: Option<String>,
     /// The process a run is going in when that is not a shell of this moon: another moon's -
@@ -162,17 +158,6 @@ pub struct TaskResourceView {
     /// been told its session id when it started.
     pub resumable: bool,
     pub started_at_unix: u64,
-    /// The GitHub login of whoever started the run, on a server that gives each person a Unix
-    /// user: the run is theirs - it runs as them and is resumed as them, whoever asks - and
-    /// the card says so. `None` everywhere else, and for a shell or a file.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub started_by: Option<String>,
-    /// The git work tree the run was started in, by its path, for the card to say: on a board
-    /// several people share, a person may work in a work tree of their own - see
-    /// `board_checkout` in the store. `None` for a run in the checkout the board is in, and
-    /// for a shell or a file.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub work_tree: Option<String>,
     /// The hook that started the run, by the heading of its column or the name of its
     /// schedule - see [`hooks`]. `None` for a run a person started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -280,8 +265,7 @@ pub struct StartResourceRequest {
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StartFolder {
-    /// The repo the window is open on: the one the board is over, or a person's own work tree
-    /// of it.
+    /// The repo the window is open on, which the board is over.
     Repo,
     /// The task's own folder under `.moontasks`.
     TaskFolder,

@@ -24,7 +24,6 @@ pub mod shell_locale;
 pub mod shell_path;
 pub mod shell_quoting;
 pub mod terminal;
-pub mod unix_users;
 pub mod visualizations;
 
 #[cfg(test)]

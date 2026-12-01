@@ -4,7 +4,6 @@
 mod auth;
 mod board_routes;
 mod folder_routes;
-pub(crate) mod profiles;
 mod review_routes;
 pub(crate) mod users;
 
@@ -59,13 +58,6 @@ pub(crate) fn build_state(last_activity: Arc<Mutex<Instant>>) -> AppState {
     AppState::build(last_activity)
 }
 
-/// The repo around the folder this process was started in. A folder that cannot be read -
-/// deleted since, say - is in no repo, the same as one outside every repo.
-fn repo_started_in() -> Option<std::path::PathBuf> {
-    let folder = std::env::current_dir().ok()?;
-    crate::git::find_repo_root(&folder).ok().flatten()
-}
-
 /// What the routes are served with: the reviews, and the users a request is let in as - which
 /// hold the keys it is checked against. A handler asks for whichever part it needs - see the
 /// [`FromRef`]s below.
@@ -88,12 +80,6 @@ impl FromRef<Served> for PassKeys {
     }
 }
 
-impl FromRef<Served> for profiles::Profiles {
-    fn from_ref(served: &Served) -> Self {
-        served.users.profiles.clone()
-    }
-}
-
 impl FromRef<Served> for Users {
     fn from_ref(served: &Served) -> Self {
         served.users.clone()
@@ -111,7 +97,7 @@ pub(crate) fn router(state: AppState, users: Users) -> Router {
         .route("/robots.txt", get(robots_txt))
         .merge(
             protected_routes().route_layer(middleware::from_fn_with_state(
-                served.clone(),
+                served.users.clone(),
                 auth::require_pass_key,
             )),
         )
@@ -139,10 +125,6 @@ async fn robots_txt() -> &'static str {
 fn protected_routes() -> Router<Served> {
     Router::new()
         .route("/api/pass-key", get(pass_key_admitted).post(mint_pass_key))
-        .route("/api/me", get(profiles::me))
-        .route("/api/me/github/device", post(profiles::device))
-        .route("/api/me/github/poll", post(profiles::poll))
-        .route("/api/me/disconnect", post(profiles::disconnect))
         .route("/api/users", get(users::list))
         .route("/api/users/kick-all", post(users::kick_everyone))
         .route("/api/users/{id}/kick", post(users::kick))
@@ -502,14 +484,6 @@ fn protected_routes() -> Router<Served> {
 /// scrollback and logs.
 pub(crate) async fn run_server() -> Result<()> {
     let last_activity = Arc::new(Mutex::new(Instant::now()));
-    let project_folder = match repo_started_in() {
-        Some(repo) => repo,
-        None => std::env::current_dir().context("failed to read the folder moon was started in")?,
-    };
-    crate::unix_users::decide_for_this_server(
-        profiles::people_sign_in_with_github(),
-        &project_folder,
-    )?;
     let state = build_state(Arc::clone(&last_activity));
     // The boards' hooks fire here, for the sessions this server holds - see
     // `crate::moontasks::hooks`.
@@ -520,7 +494,7 @@ pub(crate) async fn run_server() -> Result<()> {
     // this server's shells reaches it, kept until the server ends. Not fatal: the server
     // works, those commands just cannot reach this one.
     let _shell_asks = crate::instances::server::ServerAsks::listen(Arc::new(state.clone()))
-        .inspect(|asks| asks.shells_held_by(state.core.clone(), Arc::new(users.profiles.clone())))
+        .inspect(|asks| asks.shells_held_by(state.core.clone()))
         .inspect_err(|error| {
             eprintln!("[moon] the `moon` typed in a shell cannot reach this server: {error}")
         });
@@ -582,11 +556,10 @@ pub(crate) async fn serve_on(
     listener: tokio::net::TcpListener,
     idle_shutdown: Option<Arc<Mutex<Instant>>>,
 ) -> Result<()> {
-    let terminals = Arc::clone(&state.terminals);
     let service = router(state, users).into_make_service_with_connect_info::<SocketAddr>();
     match idle_shutdown {
         Some(last_activity) => axum::serve(listener, service)
-            .with_graceful_shutdown(shutdown_signal(last_activity, terminals))
+            .with_graceful_shutdown(shutdown_signal(last_activity))
             .await
             .context("server failed"),
         None => axum::serve(listener, service)
@@ -595,52 +568,7 @@ pub(crate) async fn serve_on(
     }
 }
 
-/// How long people are given between being told the server is stopping and it stopping, on
-/// a server that gives each person a Unix user: a stop there ends everyone's agents, and this
-/// is the time to let one finish its sentence or to shout at whoever is restarting.
-const STOP_WARNING: Duration = Duration::from_secs(30);
-
-/// Wait for the signal a server is stopped with. A server that gives each person a Unix user
-/// listens for the `SIGTERM` a service manager restarts it with as well; any other server
-/// leaves that signal ending it at once, as it always has.
-async fn stop_asked_for() {
-    let interrupted = async {
-        if let Err(error) = tokio::signal::ctrl_c().await {
-            eprintln!("[moon] failed to listen for shutdown signal: {error}");
-        }
-    };
-    if !crate::unix_users::each_person_has_one() {
-        return interrupted.await;
-    }
-    let mut terminated = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        .expect("a process can listen for SIGTERM");
-    tokio::select! {
-        _ = interrupted => {}
-        _ = terminated.recv() => {}
-    }
-}
-
-/// Tell everyone looking at a shell that the server is stopping, and give them
-/// [`STOP_WARNING`] - or until whoever is stopping it asks a second time.
-async fn warn_of_the_stop(terminals: &crate::terminal::TerminalRegistry) {
-    let seconds = STOP_WARNING.as_secs();
-    eprintln!(
-        "[moon] stopping in {seconds} seconds, which ends everyone's agents; \
-         interrupt again to stop now"
-    );
-    terminals.say_in_every_shell(&format!(
-        "moon serve is stopping in {seconds} seconds, and this shell with it"
-    ));
-    tokio::select! {
-        _ = tokio::time::sleep(STOP_WARNING) => {}
-        _ = stop_asked_for() => {}
-    }
-}
-
-async fn shutdown_signal(
-    last_activity: Arc<Mutex<Instant>>,
-    terminals: Arc<crate::terminal::TerminalRegistry>,
-) {
+async fn shutdown_signal(last_activity: Arc<Mutex<Instant>>) {
     loop {
         let idle_for = last_activity
             .lock()
@@ -664,9 +592,9 @@ async fn shutdown_signal(
                     return;
                 }
             }
-            _ = stop_asked_for() => {
-                if crate::unix_users::each_person_has_one() {
-                    warn_of_the_stop(&terminals).await;
+            interrupted = tokio::signal::ctrl_c() => {
+                if let Err(error) = interrupted {
+                    eprintln!("[moon] failed to listen for shutdown signal: {error}");
                 }
                 return;
             }
@@ -674,32 +602,22 @@ async fn shutdown_signal(
     }
 }
 
-/// Do a request's work for the person its session belongs to, off the async workers: what it
-/// writes is written as them, and the git it runs, runs as them - see
-/// [`crate::unix_users::as_user`]. On a server that gives nobody a Unix user it is the same
-/// work on the same kind of thread, done as the server.
-///
-/// Every route that reads or changes a project does its work through this. The work is
-/// synchronous, start to end: a current user is a thread's, and is not carried across an
-/// await.
-pub(crate) async fn for_person_of<T: Send + 'static>(
-    state: &AppState,
-    session_id: &str,
+/// Do a request's work off the async workers, which also carry every shell's socket: every
+/// route that reads or changes a project does its work through this.
+pub(crate) async fn run_off_the_async_workers<T: Send + 'static>(
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T, crate::api::AppError> {
-    for_person(crate::api::person_of(state, session_id)?, work).await
+    Ok(tokio::task::spawn_blocking(work).await??)
 }
 
-/// [`for_person_of`] as a session's route asks for it: the route gives up the state and the
-/// session id it was asked with, and the work is handed both back.
+/// [`run_off_the_async_workers`] as a session's route asks for it: the route gives up the
+/// state and the session id it was asked with, and the work is handed both back.
 pub(crate) async fn session_work<T: Send + 'static>(
     state: AppState,
     session_id: String,
     work: impl FnOnce(&AppState, &str) -> Result<T> + Send + 'static,
 ) -> Result<T, crate::api::AppError> {
-    // The work keeps its own copies, since it outlives the borrow the lookup is made with.
-    let (asked_of, asked_about) = (state.clone(), session_id.clone());
-    for_person_of(&asked_of, &asked_about, move || work(&state, &session_id)).await
+    run_off_the_async_workers(move || work(&state, &session_id)).await
 }
 
 /// [`session_work`] for work that is moon_core's, which is handed the core of the state - the
@@ -713,23 +631,6 @@ pub(crate) async fn core_session_work<T: Send + 'static>(
         work(&state.core, session_id)
     })
     .await
-}
-
-/// [`for_person_of`] for a request that has no session yet - one that opens a session, or
-/// lists a folder to find a project in. `person` is who the request was let in as - see
-/// [`profiles::Profiles::session_owner`] - which is nobody on a server that gives nobody a
-/// Unix user.
-pub(crate) async fn for_person<T: Send + 'static>(
-    person: Option<crate::unix_users::Person>,
-    work: impl FnOnce() -> Result<T> + Send + 'static,
-) -> Result<T, crate::api::AppError> {
-    let person = crate::unix_users::user_to_work_as(person)?;
-    let done = tokio::task::spawn_blocking(move || match &person {
-        Some(person) => crate::unix_users::as_user(person, work)?,
-        None => work(),
-    })
-    .await??;
-    Ok(done)
 }
 
 fn mark_activity(state: &AppState) {

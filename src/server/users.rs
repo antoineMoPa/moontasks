@@ -104,13 +104,6 @@ pub(crate) struct User {
     pub(crate) kicked: bool,
     /// Whether this is the user asking for the list.
     pub(crate) you: bool,
-    /// The GitHub login this key signed in with, when it has.
-    #[serde(default)]
-    pub(crate) github_login: Option<String>,
-    /// The Unix user that person's shells and agents run as, on a server that gives each
-    /// person one - see [`crate::unix_users`].
-    #[serde(default)]
-    pub(crate) unix_user: Option<String>,
 }
 
 /// What the server has seen of one user.
@@ -134,7 +127,6 @@ pub(crate) enum Admission {
 #[derive(Clone)]
 pub(crate) struct Users {
     shared: Arc<Mutex<Shared>>,
-    pub(crate) profiles: super::profiles::Profiles,
     /// Counts the kicks, for whoever holds a connection open to hear of one - see
     /// [`Users::kicks`].
     kicks: watch::Sender<u64>,
@@ -160,7 +152,6 @@ impl Users {
         let keys = PassKeys::kept_at(secret_path)?;
         let kicked = read_kicked(&kicked_path(secret_path))?;
         Ok(Self {
-            profiles: super::profiles::Profiles::kept_at(secret_path)?,
             shared: Arc::new(Mutex::new(Shared {
                 keys,
                 secret_path: secret_path.to_path_buf(),
@@ -220,23 +211,15 @@ impl Users {
         let mut users: Vec<User> = shared
             .seen
             .iter()
-            .map(|(id, seen)| {
-                let (github_login, unix_user) = match self.profiles.signed_in_as(id) {
-                    Some((login, unix_user)) => (Some(login), unix_user),
-                    None => (None, None),
-                };
-                User {
-                    github_login,
-                    unix_user,
-                    id: id.clone(),
-                    ip: seen.ip,
-                    user_agent: seen.user_agent.clone(),
-                    first_seen: seen.first_seen,
-                    last_seen: seen.last_seen,
-                    requests: seen.requests,
-                    kicked: shared.kicked.contains(id),
-                    you: id == asker,
-                }
+            .map(|(id, seen)| User {
+                id: id.clone(),
+                ip: seen.ip,
+                user_agent: seen.user_agent.clone(),
+                first_seen: seen.first_seen,
+                last_seen: seen.last_seen,
+                requests: seen.requests,
+                kicked: shared.kicked.contains(id),
+                you: id == asker,
             })
             .collect();
         users.sort_by(|one, other| {
@@ -255,7 +238,6 @@ impl Users {
         if !shared.seen.contains_key(user) {
             bail!("no user {user} has been seen by this server");
         }
-        self.profiles.forget_admission(user)?;
         shared.kicked.insert(user.clone());
         write_kicked(&kicked_path(&shared.secret_path), &shared.kicked)?;
         drop(shared);
@@ -268,7 +250,6 @@ impl Users {
     /// kicks is emptied, since the ids it held cannot come back.
     pub(crate) fn kick_everyone(&self) -> Result<()> {
         let mut shared = self.lock();
-        self.profiles.forget_all_admissions()?;
         shared.keys = PassKeys::renewed_at(&shared.secret_path)?;
         let everyone: Vec<UserId> = shared.seen.keys().cloned().collect();
         shared.kicked = everyone.into_iter().collect();
@@ -357,70 +338,26 @@ fn server_error(error: anyhow::Error) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, format!("{error:#}\n"))
 }
 
-/// `POST /api/users/{id}/kick`: refuse that user from here on. On a server that gives each
-/// person a Unix user, everything running as theirs is ended with it - see
-/// [`end_everything_of`].
+/// `POST /api/users/{id}/kick`: refuse that user from here on.
 pub(super) async fn kick(
     State(users): State<Users>,
-    State(state): State<crate::api::AppState>,
     AxumPath(id): AxumPath<String>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let user: UserId = id
         .parse()
         .map_err(|error| (StatusCode::BAD_REQUEST, format!("{error}\n")))?;
-    // Read before the kick, which forgets who this user signed in as.
-    let person = match crate::unix_users::each_person_has_one() {
-        true => users.profiles.person(&user).map_err(server_error)?,
-        false => None,
-    };
     users
         .kick(&user)
         .map_err(|error| (StatusCode::NOT_FOUND, format!("{error:#}\n")))?;
-    if let Some(person) = person {
-        end_everything_of_off_the_async_workers(state, vec![person])
-            .await
-            .map_err(server_error)?;
-    }
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// End what is running as each of these people: the shells and agents the server holds for
-/// them, the way closing their tabs would, their language servers and their display, and
-/// then whatever else runs as their Unix user - a program an agent left behind.
-fn end_everything_of(
-    state: &crate::api::AppState,
-    people: &[crate::unix_users::Person],
-) -> Result<()> {
-    for person in people {
-        state.terminals.remove_run_as(&person.unix_user);
-        state.lsp.end_for(&person.unix_user);
-        state.display.end_for(&person.unix_user);
-        crate::unix_users::end_processes_of(&person.unix_user)?;
-    }
-    Ok(())
-}
-
-/// Ending a shell waits on it for a few seconds, which no async worker is held for.
-async fn end_everything_of_off_the_async_workers(
-    state: crate::api::AppState,
-    people: Vec<crate::unix_users::Person>,
-) -> Result<()> {
-    tokio::task::spawn_blocking(move || end_everything_of(&state, &people)).await?
 }
 
 /// `POST /api/users/kick-all`: a new secret, so no key there was works any more -
 /// the asker's included, which is the point: the asker makes itself a new key on the machine.
 pub(super) async fn kick_everyone(
     State(users): State<Users>,
-    State(state): State<crate::api::AppState>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     users.kick_everyone().map_err(server_error)?;
-    if crate::unix_users::each_person_has_one() {
-        let people = users.profiles.people().map_err(server_error)?;
-        end_everything_of_off_the_async_workers(state, people)
-            .await
-            .map_err(server_error)?;
-    }
     Ok(StatusCode::NO_CONTENT)
 }
 

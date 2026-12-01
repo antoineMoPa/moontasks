@@ -630,7 +630,7 @@ fn format_hunk_header(
 }
 
 pub fn apply_patch(repo_path: &Path, patch: &str, cached: bool, reverse: bool) -> Result<()> {
-    let mut command = git_command(repo_path)?;
+    let mut command = git_command(repo_path);
     command.arg("apply");
     if cached {
         command.arg("--cached");

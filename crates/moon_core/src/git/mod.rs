@@ -33,22 +33,12 @@ use crate::api::{CommitView, DiffTarget};
 /// index.lock" from their own command. `GIT_OPTIONAL_LOCKS=0` drops only the locks git takes
 /// for its own bookkeeping - the ones `git add` or `git commit` need to do their work are
 /// still taken - so every git call here goes through this.
-///
-/// It runs as this thread's current user - see [`crate::unix_users::command`]. On a
-/// server that gives each person a Unix user the repo is one person's checkout worked in by
-/// all of them, which git refuses as somebody else's unless told the folder is safe.
-pub(crate) fn git_command(repo_path: &Path) -> Result<Command> {
-    let mut command = crate::unix_users::command("git")?;
+pub(crate) fn git_command(repo_path: &Path) -> Command {
+    let mut command = Command::new("git");
     command
         .current_dir(repo_path)
         .env("GIT_OPTIONAL_LOCKS", "0");
-    if crate::unix_users::each_person_has_one() {
-        command
-            .env("GIT_CONFIG_COUNT", "1")
-            .env("GIT_CONFIG_KEY_0", "safe.directory")
-            .env("GIT_CONFIG_VALUE_0", "*");
-    }
-    Ok(command)
+    command
 }
 
 pub fn canonicalize_repo(path: impl AsRef<Path>) -> Result<PathBuf> {
@@ -326,7 +316,7 @@ pub fn append_pathspec<'a>(args: &mut Vec<&'a str>, pathspec: Option<&'a str>) {
 }
 
 pub fn run_git_allow_status(repo_path: &Path, args: &[&str], allowed: &[i32]) -> Result<String> {
-    let output = git_command(repo_path)?
+    let output = git_command(repo_path)
         .args(args)
         .output()
         .with_context(|| format!("failed to run git {}", args.join(" ")))?;
@@ -340,7 +330,7 @@ pub fn run_git_allow_status(repo_path: &Path, args: &[&str], allowed: &[i32]) ->
 }
 
 pub fn run_git_bytes(repo_path: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let output = git_command(repo_path)?
+    let output = git_command(repo_path)
         .args(args)
         .output()
         .with_context(|| format!("failed to run git {}", args.join(" ")))?;
@@ -353,7 +343,7 @@ pub fn run_git_bytes(repo_path: &Path, args: &[&str]) -> Result<Vec<u8>> {
 }
 
 pub fn run_git(repo_path: &Path, args: &[&str]) -> Result<String> {
-    let output = git_command(repo_path)?
+    let output = git_command(repo_path)
         .args(args)
         .output()
         .with_context(|| format!("failed to run git {}", args.join(" ")))?;
@@ -366,7 +356,7 @@ pub fn run_git(repo_path: &Path, args: &[&str]) -> Result<String> {
 }
 
 pub fn run_git_no_output(repo_path: &Path, args: &[&str]) -> Result<()> {
-    let output = git_command(repo_path)?
+    let output = git_command(repo_path)
         .args(args)
         .output()
         .with_context(|| format!("failed to run git {}", args.join(" ")))?;

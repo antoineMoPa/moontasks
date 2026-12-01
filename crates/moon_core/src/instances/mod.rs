@@ -23,18 +23,13 @@
 //!
 //! The moon those reach may be a `moon serve`: it is no window and is written down as none,
 //! and listens on a socket named the same way for what is asked about its agents and for a
-//! program to start - see [`server`]. One that gives each person a Unix user listens where
-//! all of them reach it instead, and tells its shells where: see [`SOCKET_ENV`].
+//! program to start - see [`server`].
 
 pub mod server;
 
 use std::{
-    ffi::OsStr,
     io::{BufRead, BufReader, Write},
-    os::unix::{
-        fs::PermissionsExt,
-        net::{UnixListener, UnixStream},
-    },
+    os::unix::net::{UnixListener, UnixStream},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -42,7 +37,7 @@ use std::{
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
-use crate::{api::AgentKind, terminal::Shown, unix_users::Person};
+use crate::{api::AgentKind, terminal::Shown};
 
 const SETTINGS_DIR_NAME: &str = ".moontasks";
 const INSTANCES_DIR_NAME: &str = "instances";
@@ -51,27 +46,6 @@ const INSTANCES_DIR_NAME: &str = "instances";
 /// the window's own shells reaches that window rather than whichever other one holds the
 /// file. Written into every shell the window starts - see [`crate::terminal`].
 pub const WINDOW_ENV: &str = "MOON_INSTANCE";
-
-/// The socket of the moon a shell was started by, when it is not beside the records in the
-/// shell's own home: a server that gives each person a Unix user runs its shells as users who
-/// cannot enter its home, so it listens in [`SHARED_SOCKETS_DIR`] and writes where into every
-/// shell it starts - see [`socket_for_other_unix_users`]. Unset everywhere else.
-pub const SOCKET_ENV: &str = "MOON_INSTANCE_SOCKET";
-
-/// The GitHub login of the person a shell was started for, on a server that gives each person
-/// a Unix user: what a command typed in the shell signs with, where it writes the board's
-/// files itself and no server is there to say who is asking - see [`shell_person`]. Unset
-/// everywhere else.
-pub const PERSON_ENV: &str = "MOON_PERSON";
-
-/// Where a server that gives each person a Unix user listens. Root's to write in, like the
-/// rest of `/run`, and nobody's home.
-const SHARED_SOCKETS_DIR: &str = "/run/moon";
-
-/// Anybody may look in that folder and connect to the socket in it. Who is answered is
-/// decided once they have connected, by whose Unix user they run as - see [`server`].
-const SHARED_SOCKETS_DIR_MODE: u32 = 0o755;
-const SHARED_SOCKET_MODE: u32 = 0o666;
 
 /// How long a window is given to answer before the ask is taken as unanswerable and the next
 /// window is tried. It is a local socket and the answer is written the moment the ask is
@@ -93,16 +67,6 @@ pub trait StartsApplications: Send + Sync {
     /// known to have gone one way or the other: with where its windows open, in the words the
     /// shell that asked prints, or with what the program said when it ended in failure.
     fn start(&self, command: &str, folder: &Path) -> Result<String>;
-
-    /// The same, asked from a shell of one person of a server that gives each of them a Unix
-    /// user: the program is theirs, and runs as their user. Refused by a moon with no way to
-    /// do that - nothing a person starts runs as the server's own user.
-    fn start_for_person(&self, person: &Person, _command: &str, _folder: &Path) -> Result<String> {
-        bail!(
-            "this moon starts no program as the Unix user of {}",
-            person.github_login
-        )
-    }
 }
 
 /// One running window: what it is open on, and where to reach it.
@@ -295,46 +259,9 @@ fn record_path(pid: u32) -> Option<PathBuf> {
     Some(dir()?.join(format!("{pid}.json")))
 }
 
-/// Where the moon running as this process listens, as this process finds it.
+/// Where the moon running as this process listens.
 pub fn socket_path(pid: u32) -> Option<PathBuf> {
-    socket_path_from(
-        pid,
-        pid == std::process::id() && crate::unix_users::each_person_has_one(),
-        std::env::var_os(SOCKET_ENV).map(PathBuf::from),
-        dir(),
-    )
-}
-
-/// [`socket_path`], from what it reads: whether `pid` is a server whose shells run as other
-/// Unix users, the socket this shell was told - see [`SOCKET_ENV`] - and where the records
-/// are.
-///
-/// The socket a shell was told is believed for the process it is named after and no other.
-/// A window opened from a shell of such a server gives its own shells its own process, and
-/// they are still told the server's socket.
-pub fn socket_path_from(
-    pid: u32,
-    serves_other_unix_users: bool,
-    told: Option<PathBuf>,
-    records_dir: Option<PathBuf>,
-) -> Option<PathBuf> {
-    let name = format!("{pid}.sock");
-    if serves_other_unix_users {
-        return Some(Path::new(SHARED_SOCKETS_DIR).join(name));
-    }
-    if let Some(told) = told.filter(|told| told.file_name() == Some(OsStr::new(&name))) {
-        return Some(told);
-    }
-    Some(records_dir?.join(name))
-}
-
-/// The socket this process listens on, for the shells it starts to be told - see
-/// [`SOCKET_ENV`]. `None` for every moon but a server that gives each person a Unix user: the
-/// shells of any other find its socket in their own home, which is the moon's.
-pub fn socket_for_other_unix_users() -> Option<PathBuf> {
-    crate::unix_users::each_person_has_one()
-        .then(|| socket_path(std::process::id()))
-        .flatten()
+    Some(dir()?.join(format!("{pid}.sock")))
 }
 
 /// Open the socket this process is asked on. It is named after the process, so a shell that
@@ -348,36 +275,7 @@ pub fn listen_on_own_socket() -> Result<UnixListener> {
     let _ = std::fs::remove_file(&path);
     let listener = UnixListener::bind(&path)
         .with_context(|| format!("failed to listen on {}", path.display()))?;
-    if crate::unix_users::each_person_has_one() {
-        // Said outright rather than left to the mask the server runs with: connecting takes
-        // leave to write to the socket, and the people's users are not in root's group.
-        for (opened, mode) in [(dir, SHARED_SOCKETS_DIR_MODE), (&*path, SHARED_SOCKET_MODE)] {
-            std::fs::set_permissions(opened, std::fs::Permissions::from_mode(mode))
-                .with_context(|| format!("failed to open {} to every user", opened.display()))?;
-        }
-        remove_sockets_of_servers_that_are_gone(dir);
-    }
     Ok(listener)
-}
-
-/// Take away the sockets of servers that were killed rather than stopped, which leave theirs
-/// behind in a folder only root clears. Each is named after its server's process.
-fn remove_sockets_of_servers_that_are_gone(dir: &Path) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let server = path
-            .file_stem()
-            .and_then(|pid| pid.to_str())
-            .and_then(|pid| pid.parse::<u32>().ok());
-        if let Some(server) = server
-            && !is_running(server)
-        {
-            let _ = std::fs::remove_file(path);
-        }
-    }
 }
 
 /// Read the one ask a connection carries.
@@ -406,20 +304,8 @@ pub fn answered(came_of_it: Result<Answer>) -> Answer {
 
 /// Start the program a `moon launch` asked for, and answer with how its start went: one that
 /// failed is refused in the words of whatever failed, the program's own among them.
-///
-/// `asker` is the person whose shell asked, on a server that gives each person a Unix user,
-/// and nobody everywhere else - see [`StartsApplications::start_for_person`].
-pub fn launched(
-    applications: &dyn StartsApplications,
-    asker: Option<&Person>,
-    command: &str,
-    folder: &str,
-) -> Answer {
-    let folder = Path::new(folder);
-    let started = match asker {
-        Some(person) => applications.start_for_person(person, command, folder),
-        None => applications.start(command, folder),
-    };
+pub fn launched(applications: &dyn StartsApplications, command: &str, folder: &str) -> Answer {
+    let started = applications.start(command, Path::new(folder));
     answered(started.map(|on| Answer::Launched { on }))
 }
 
@@ -527,11 +413,6 @@ pub fn windows_for(
 /// The window a `moon open` was typed in, when it was typed in one of a window's shells.
 pub fn shell_window() -> Option<u32> {
     std::env::var(WINDOW_ENV).ok()?.parse().ok()
-}
-
-/// The GitHub login of the person this shell was started for - see [`PERSON_ENV`].
-pub fn shell_person() -> Option<String> {
-    std::env::var(PERSON_ENV).ok()
 }
 
 /// Hand a file to a window: the first one that takes it, in the order [`windows_for`] puts

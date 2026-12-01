@@ -8,20 +8,15 @@
 //!
 //! Their login shell is what knows where those are, so it is asked once for its PATH and that
 //! is the PATH both the availability checks and the processes use.
-//!
-//! On a server that gives each person a Unix user - see [`crate::unix_users`] - "the user" of
-//! a tool is the person it is run for, and [`installed_tool`] is what runs it as them, on
-//! their PATH rather than the server's.
 
 use std::{env, process::Command, sync::OnceLock};
 
 use anyhow::Result;
 
-/// Whether `program` is run from moon itself rather than looked for: Minerve is built in, and
-/// what this process's own user runs is `moon __minerve`. A person's own Unix user runs the
-/// `minerve` they installed, since this binary need not be one they can run.
+/// Whether `program` is run from moon itself rather than looked for: Minerve is built in, as
+/// `moon __minerve`.
 pub fn runs_bundled(program: &str) -> bool {
-    program == "minerve" && crate::unix_users::current_user().is_none()
+    program == "minerve"
 }
 
 /// The shell the user's account is set up with, which is the one that reads their profile.
@@ -35,22 +30,7 @@ pub fn installed_tools_path() -> &'static str {
     PATH.get_or_init(|| login_shell_path().unwrap_or_else(|| env::var("PATH").unwrap_or_default()))
 }
 
-/// The PATH those tools are looked for on, for this thread's current user: the person's
-/// own login PATH on a server that gives each a Unix user, and this process's user's anywhere
-/// else.
-pub fn tools_path_of_the_current_user() -> Result<String> {
-    match crate::unix_users::current_user() {
-        Some(person) => person.unix_user.login_path(),
-        None => Ok(installed_tools_path().to_string()),
-    }
-}
-
-/// `program`, one of those tools, to be run as this thread's current user - see
-/// [`crate::unix_users::command`] - and looked for on the login PATH of that user.
-///
-/// A person's command comes with their own login PATH and keeps it: the server's is root's
-/// there, and what a person installed in their home is not on it. Anywhere else the command
-/// is this process's own user's, and is given [`installed_tools_path`].
+/// `program`, one of those tools, to be run with [`installed_tools_path`].
 pub fn installed_tool(program: &str) -> Result<Command> {
     if runs_bundled(program) {
         let mut command = Command::new(crate::minerve_executable()?);
@@ -59,10 +39,8 @@ pub fn installed_tool(program: &str) -> Result<Command> {
             .env("PATH", installed_tools_path());
         return Ok(command);
     }
-    let mut command = crate::unix_users::command(program)?;
-    if crate::unix_users::current_user().is_none() {
-        command.env("PATH", installed_tools_path());
-    }
+    let mut command = Command::new(program);
+    command.env("PATH", installed_tools_path());
     Ok(command)
 }
 
@@ -86,10 +64,9 @@ fn login_shell_path() -> Option<String> {
 mod tests {
     use super::*;
 
-    /// Where nobody has a Unix user of their own, which is everywhere but a shared server, a
-    /// tool is the program itself, found where this user's login shell finds it.
+    /// A tool is the program itself, found where this user's login shell finds it.
     #[test]
-    fn a_tool_run_for_nobody_is_the_program_on_this_users_login_path() {
+    fn a_tool_is_the_program_on_this_users_login_path() {
         let command = installed_tool("ag").expect("expected a command");
 
         assert_eq!(command.get_program(), "ag");

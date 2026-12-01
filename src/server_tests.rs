@@ -402,8 +402,54 @@ fn an_unknown_session_is_refused_rather_than_panicking() {
     );
 }
 
-/// The picker's two routes have no session to work for, and work for whoever was let in:
-/// on a server that gives nobody a Unix user that is the server itself, as it always was.
+/// A commit made from a remote window needs no account: it is made as the user the server
+/// runs as, the way one made in that machine's own window is.
+#[test]
+fn a_commit_from_a_remote_window_is_made_as_the_servers_own_user() {
+    let served = serve("remote-commit");
+    let session_id = served.open_session();
+    let session_url = format!("{}/api/session/{session_id}", served.base_url);
+    run_git_no_output(&served.root, &["add", "-A"]).expect("failed to stage the change");
+
+    let started: crate::api::CommitRunStarted = served
+        .client
+        .post(format!("{session_url}/commit-run"))
+        .json(&crate::committing::CommitAction::Commit {
+            message: "from a remote window".to_string(),
+        })
+        .send()
+        .expect("failed to ask for the commit")
+        .error_for_status()
+        .expect("the server refused the commit")
+        .json()
+        .expect("failed to decode the run");
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let exit_code = loop {
+        let outcome: crate::api::CommitRunOutcome = served
+            .client
+            .get(format!(
+                "{session_url}/commit-run/{}/outcome",
+                started.terminal_id
+            ))
+            .send()
+            .expect("failed to ask how the commit went")
+            .json()
+            .expect("failed to decode the outcome");
+        if let Some(exit_code) = outcome.exit_code {
+            break exit_code;
+        }
+        assert!(Instant::now() < deadline, "the commit never ended");
+        thread::sleep(Duration::from_millis(50));
+    };
+
+    assert_eq!(exit_code, 0);
+    let made = crate::git::run_git(&served.root, &["log", "-1", "--format=%an: %s"])
+        .expect("failed to read the commit");
+    assert_eq!(made.trim(), "Test User: from a remote window");
+}
+
+/// The picker's two routes have no session to work for, and work for whoever was let in.
 #[test]
 fn a_folder_is_listed_and_a_file_placed_for_whoever_was_let_in() {
     use crate::api::folders::{EntryKind, FilePlaced, FolderEntry, FolderListing};

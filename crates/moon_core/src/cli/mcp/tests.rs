@@ -45,7 +45,7 @@ fn serve_board(repo: &Path, own_task: Option<&str>) -> Board {
             .expect("expected the task's folder")
             .into_os_string()
     });
-    Board::with_own_task(repo.to_path_buf(), repo.to_path_buf(), task_dir)
+    Board::with_own_task(repo.to_path_buf(), task_dir)
 }
 
 /// What a tool says, and whether it refused.

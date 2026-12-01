@@ -12,19 +12,16 @@ use crate::{
 };
 
 pub fn open_session(state: &AppState, request: OpenSessionRequest) -> Result<SessionOpened> {
-    open_session_for_profile(state, request, None)
+    open_session_for_key(state, request, None)
 }
 
-/// Reviews over HTTP keep selection and comments within the admitted person's profile.
-pub fn open_session_for_profile(
+/// Reviews over HTTP keep selection and comments within the pass key they are read with -
+/// see [`RepoSession::namespace`].
+pub fn open_session_for_key(
     state: &AppState,
     request: OpenSessionRequest,
-    owner: Option<crate::api::SessionOwner>,
+    namespace: Option<String>,
 ) -> Result<SessionOpened> {
-    let (namespace, person) = match owner {
-        Some(owner) => (Some(owner.namespace), owner.person),
-        None => (None, None),
-    };
     let repo_path = project_root(PathBuf::from(request.repo_path))?;
     let diff_target = request.diff_target.unwrap_or_default();
     let active_commit = request
@@ -53,14 +50,12 @@ pub fn open_session_for_profile(
             session.repo_path = repo_path;
             session.diff_target = diff_target;
             session.active_commit = active_commit;
-            session.person = person;
         }
         None => {
             guard.sessions.insert(
                 session_id.clone(),
                 RepoSession {
                     namespace,
-                    person,
                     repo_path,
                     diff_target,
                     active_commit,

@@ -134,7 +134,7 @@ fn build_prompt(repo_root: &Path, name_status: &str, diff: &str) -> String {
 /// to be. Its command line is the one [`crate::agent_programs`] has for answering a prompt, with
 /// no tools or permissions: a message read off a diff needs none.
 ///
-/// It runs as whoever asked for the message, with the login of their own agent - see
+/// It runs with the login of the person's own agent - see
 /// [`crate::shell_path::installed_tool`] - and with `model` when they picked one on the
 /// settings page.
 fn run_agent(

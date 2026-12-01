@@ -23,7 +23,7 @@ pub fn stage_every_unstaged_path(repo_path: &Path, pathspec: Option<&str>) -> Re
     // than as a pattern.
     let mut paths = unstaged_paths.join("\0").into_bytes();
     paths.push(0);
-    let output = git::git_command(repo_path)?
+    let output = git::git_command(repo_path)
         .args([
             "--literal-pathspecs",
             "add",

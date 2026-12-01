@@ -5,19 +5,11 @@
 //! meaning anything when the user switches sessions inside the agent or the agent never
 //! persisted it. This is the way back: list what the agents actually have on disk, so a
 //! task can be attached to one of them.
-//!
-//! On disk is under the home of the Unix user the agent runs as, which on a server that gives
-//! each person one is not the server's - see `homes`. The agent keeps its login there too,
-//! which is how a person is told they have none before they start a task - see `logins`.
 
-mod homes;
-mod logins;
 mod on_disk;
 mod open_now;
 mod traces;
 
-pub use homes::{AgentHome, person_who_started};
-pub use logins::{agent_options_for, availability_for, availability_in};
 pub use on_disk::list_for_session;
 pub use open_now::OpenSessions;
 pub use traces::read_session_trace;
@@ -34,4 +26,11 @@ pub struct AgentSessionView {
     pub id: String,
     pub title: String,
     pub updated_at_unix: u64,
+}
+
+/// The home directory agents keep their sessions under. `None` for an account with none.
+pub(crate) fn home_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|home| !home.is_empty())
+        .map(std::path::PathBuf::from)
 }

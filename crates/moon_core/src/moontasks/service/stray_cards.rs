@@ -67,7 +67,6 @@ mod tests {
             tags: Vec::new(),
             remote_task_tracker_url: String::new(),
             resources: Vec::new(),
-            made_by: None,
             appears_on: None,
             hook_runs_in_a_row: 0,
         };

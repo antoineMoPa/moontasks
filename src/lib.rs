@@ -9,7 +9,7 @@
 // this crate has always used for it - see `crates/moon_core`. `api`, `instances`, `terminal`
 // and `visualizations` keep a window or HTTP side of their own here, beside what they re-export.
 pub(crate) use moon_core::MINERVE_SUBCOMMAND;
-pub(crate) use moon_core::{agent, git, gpg, moved_hunks, shell_locale, shell_path, unix_users};
+pub(crate) use moon_core::{agent, git, gpg, moved_hunks, shell_locale, shell_path};
 pub(crate) use moon_core::{
     agent_conversation, agent_sessions, attention, comments, commit_suggestion, committing,
     harnesses, moontasks, settings, shell_quoting,

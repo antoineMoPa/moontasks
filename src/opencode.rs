@@ -7,16 +7,15 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 
-/// The models `opencode` can run with for the person, as `provider/model`, in the order it
+/// The models `opencode` can run with, as `provider/model`, in the order it
 /// lists them. `opencode models` runs no model, so it answers in about a second.
 ///
-/// Asked as this thread's current user and in their home directory: the list is what their
-/// own `opencode` is logged in to, and no repo's `opencode.json` is any business of a page
-/// that is about the person rather than a project.
+/// Asked in the home directory: no repo's `opencode.json` is any business of a page that is
+/// about the person rather than a project.
 pub(crate) fn models() -> Result<Vec<String>> {
     let output = crate::shell_path::installed_tool("opencode")?
         .arg("models")
-        .current_dir(home_of_the_current_user()?)
+        .current_dir(read_home_dir()?)
         .output()
         .context("failed to start opencode")?;
     if !output.status.success() {
@@ -29,16 +28,11 @@ pub(crate) fn models() -> Result<Vec<String>> {
     read_model_list(&String::from_utf8_lossy(&output.stdout))
 }
 
-/// The person's own home on a server that gives each a Unix user, this process's anywhere
-/// else.
-fn home_of_the_current_user() -> Result<PathBuf> {
-    match crate::unix_users::current_user() {
-        Some(person) => Ok(person.unix_user.home),
-        None => std::env::var_os("HOME")
-            .filter(|home| !home.is_empty())
-            .map(PathBuf::from)
-            .context("no home directory to run opencode in"),
-    }
+fn read_home_dir() -> Result<PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+        .context("no home directory to run opencode in")
 }
 
 fn read_model_list(printed: &str) -> Result<Vec<String>> {

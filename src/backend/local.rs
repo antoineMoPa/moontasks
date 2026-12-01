@@ -650,11 +650,11 @@ impl Backend for LocalBackend {
     }
 
     fn lsp_status(&self, session_id: &str, file_path: &str) -> Result<LspStatus> {
-        crate::lsp::status(&self.state, session_id, file_path)
+        Ok(crate::lsp::status(&self.state, session_id, file_path))
     }
 
     fn lsp_working(&self, session_id: &str) -> Result<Vec<LspWork>> {
-        crate::lsp::working(&self.state, session_id)
+        Ok(crate::lsp::working(&self.state, session_id))
     }
 
     fn lsp_did_open(&self, session_id: &str, file_path: &str, text: &str) -> Result<()> {
@@ -680,7 +680,11 @@ impl Backend for LocalBackend {
     }
 
     fn lsp_trigger_characters(&self, session_id: &str, file_path: &str) -> Result<Vec<char>> {
-        crate::lsp::trigger_characters(&self.state, session_id, file_path)
+        Ok(crate::lsp::trigger_characters(
+            &self.state,
+            session_id,
+            file_path,
+        ))
     }
 
     fn lsp_completion(

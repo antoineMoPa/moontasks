@@ -61,8 +61,6 @@ mod tests {
             terminal_owner,
             agent_session_id: None,
             name: None,
-            started_by: None,
-            work_tree: None,
             started_at_unix: 0,
             started_by_hook: None,
             for_review: None,
@@ -103,7 +101,6 @@ mod tests {
                     Some(this_process),
                 ),
             ],
-            made_by: None,
             appears_on: None,
             hook_runs_in_a_row: 0,
         };

@@ -11,8 +11,6 @@ use crate::api::{
     encrypted_files::{WriteEncryptedFileRequest, is_encrypted_name},
 };
 
-use super::files::folder_a_file_is_in;
-
 /// The text of an encrypted file of the repo, decrypted with `passphrase`. It has nothing
 /// committed to be new against: what HEAD has of it is as encrypted as the file.
 pub(crate) fn decrypted_session_file(
@@ -25,9 +23,8 @@ pub(crate) fn decrypted_session_file(
         bail!("{file_path} is not named as an encrypted file");
     }
     // gpg runs without the sessions lock, which nothing else should wait on.
-    let folder = crate::api::with_session(state, session_id, |session| {
-        folder_a_file_is_in(&session.repo_path, file_path)
-    })?;
+    let folder =
+        crate::api::with_session(state, session_id, |session| Ok(session.repo_path.clone()))?;
     let encrypted = crate::git::read_repo_bytes(&folder, file_path)?;
     Ok(FileContentPayload {
         file_path: file_path.to_string(),
@@ -50,9 +47,8 @@ pub(crate) fn write_encrypted_session_file(
         bail!("{} is not named as an encrypted file", request.file_path);
     }
     crate::api::ensure_session_is_writable(state, session_id)?;
-    let folder = crate::api::with_session(state, session_id, |session| {
-        folder_a_file_is_in(&session.repo_path, &request.file_path)
-    })?;
+    let folder =
+        crate::api::with_session(state, session_id, |session| Ok(session.repo_path.clone()))?;
     let encrypted = crate::gpg::encrypt_with_passphrase(&request.content, &request.passphrase)?;
     match request.creates {
         true => crate::git::create_repo_file(&folder, &request.file_path, &encrypted),

@@ -12,164 +12,39 @@
 //! [`Workspace`] - a repo root and an opaque key the servers are held under - and answers
 //! about files in it. This module is the layer that turns a session into one of those, and
 //! [`routes`] is the same thing again over HTTP.
-//!
-//! On a server that gives each person a Unix user - see [`crate::unix_users`] - a language
-//! server is one more program started for a person: it runs as them, found on their login
-//! `PATH`, and what is read to answer about it is read as them. See [`LanguageServers`].
 
 pub(crate) mod routes;
 
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-    sync::{Arc, Mutex},
-};
+use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use moon_lsp::{LspRegistry, Workspace};
 
-use crate::{
-    api::{AppState, LspCompletion, LspFileEdit, LspLocation, LspPosition, LspStatus, LspWork},
-    unix_users::{Person, UnixUser},
+use crate::api::{
+    AppState, LspCompletion, LspFileEdit, LspLocation, LspPosition, LspStatus, LspWork,
 };
 
-/// The language servers this process runs.
-///
-/// One registry of them where everything runs as the user moon itself runs as, which is
-/// everywhere but a server that gives each person a Unix user. There each person has a
-/// registry of their own, whose servers run as them and are looked for on their login `PATH`:
-/// two people on one repo are answered by two servers, each reading its own person's home,
-/// and neither out of the other's.
-pub(crate) struct LanguageServers {
-    of_this_user: Arc<LspRegistry>,
-    /// By the name of each person's Unix user. Made the first time a session of theirs asks
-    /// about a file, and kept until [`LanguageServers::end_for`].
-    of_each_person: Mutex<HashMap<String, PersonsServers>>,
-}
-
-impl LanguageServers {
-    pub(crate) fn new() -> Self {
-        Self {
-            of_this_user: Arc::new(registry_on(
-                crate::shell_path::installed_tools_path().to_string(),
-            )),
-            of_each_person: Mutex::default(),
-        }
-    }
-
-    /// The registry of one person's servers, made when they have none yet - and made again
-    /// when their login `PATH` is no longer the one their servers were looked for on: a
-    /// language server they have just installed is then found without the server being
-    /// restarted, at the price of their running servers starting over.
-    fn of_person(&self, user: &UnixUser) -> Result<Arc<LspRegistry>> {
-        // Asked with the lock let go of: their login shell may have to be asked, and nobody
-        // else's question waits on that.
-        let search_path = user.login_path()?;
-        if let Some(theirs) = self.each_persons().get(&user.name)
-            && theirs.search_path == search_path
-        {
-            return Ok(Arc::clone(&theirs.registry));
-        }
-        let registry = Arc::new(registry_of(user, search_path.clone()));
-        self.each_persons().insert(
-            user.name.clone(),
-            PersonsServers {
-                search_path,
-                registry: Arc::clone(&registry),
-            },
-        );
-        Ok(registry)
-    }
-
-    /// Stop every language server running as `user`: dropping a registry shuts its servers
-    /// down, once the questions being asked of them right now have been answered.
-    pub(crate) fn end_for(&self, user: &UnixUser) {
-        let theirs = self.each_persons().remove(&user.name);
-        drop(theirs);
-    }
-
-    fn each_persons(&self) -> std::sync::MutexGuard<'_, HashMap<String, PersonsServers>> {
-        self.of_each_person
-            .lock()
-            .expect("nothing panics holding the language servers")
-    }
-}
-
-/// A registry whose servers are looked for on `search_path`.
+/// The registry of the language servers this process runs, looked for where the user's login
+/// shell finds them.
 ///
 /// The servers are told they are talking to this application rather than to the client crate
 /// they are reached through: `clientInfo` is what a server writes into its log, and a report
 /// about rust-analyzer under a review is only findable if the log says which program was
 /// asking.
-fn registry_on(search_path: String) -> LspRegistry {
-    LspRegistry::new(search_path).identifying_as(moon_lsp::ClientIdentity::new(
-        "moon",
-        env!("CARGO_PKG_VERSION"),
-    ))
+pub(crate) fn make_registry() -> LspRegistry {
+    LspRegistry::new(crate::shell_path::installed_tools_path().to_string()).identifying_as(
+        moon_lsp::ClientIdentity::new("moon", env!("CARGO_PKG_VERSION")),
+    )
 }
 
-/// A registry whose servers run as `user`: looked for on their login `PATH`, and started
-/// through [`UnixUser::command`], which is what gives each their `HOME` and none of the
-/// server's environment.
-fn registry_of(user: &UnixUser, search_path: String) -> LspRegistry {
-    let user = user.clone();
-    let as_them = move |server: &Path| {
-        let server = server
-            .to_str()
-            .with_context(|| format!("the path {server:?} is not UTF-8"))?;
-        user.command(server)
-    };
-    registry_on(search_path).starting_servers_with(as_them)
-}
-
-/// One person's language servers, and the login `PATH` they were looked for on.
-struct PersonsServers {
-    search_path: String,
-    registry: Arc<LspRegistry>,
-}
-
-/// The registry the servers of a session are in, and the person they run as - nobody, where
-/// every server runs as the user moon itself does.
-///
-/// Such a moon does not look the session up at all: what it answers with is the same for
-/// every session, and a pane asking for a file's status as it draws costs a map read.
-fn servers_of(state: &AppState, session_id: &str) -> Result<(Arc<LspRegistry>, Option<Person>)> {
-    if !crate::unix_users::each_person_has_one() {
-        return Ok((Arc::clone(&state.lsp.of_this_user), None));
-    }
-    let person = crate::api::person_of(state, session_id)?.context(
-        "this session is nobody's, on a server that runs each person's language servers as \
-         their own Unix user",
-    )?;
-    let theirs = state.lsp.of_person(&person.unix_user)?;
-    Ok((theirs, Some(person)))
-}
-
-/// Ask `question` of the servers of a session. On a server that gives each person a Unix
-/// user it is asked as the session's person - see [`crate::unix_users::as_user`] - so the
-/// files read for the answer, a dependency's source among them, are read as them.
-fn asked<T>(
-    state: &AppState,
-    session_id: &str,
-    question: impl FnOnce(&LspRegistry) -> T,
-) -> Result<T> {
-    let (servers, person) = servers_of(state, session_id)?;
-    match &person {
-        Some(person) => crate::unix_users::as_user(person, || question(&servers)),
-        None => Ok(question(&servers)),
-    }
-}
-
-/// Ask `question` about the repo of a session - see [`asked`].
+/// Ask `question` about the repo of a session.
 fn asked_about_the_repo<T>(
     state: &AppState,
     session_id: &str,
     question: impl FnOnce(&LspRegistry, &Workspace<'_>) -> Result<T>,
 ) -> Result<T> {
     let repo_root = repo_root(state, session_id)?;
-    asked(state, session_id, |servers| {
-        question(servers, &workspace(session_id, &repo_root))
-    })?
+    question(&state.lsp, &workspace(session_id, &repo_root))
 }
 
 /// The servers are keyed per review session rather than per repo. Two sessions on the same
@@ -208,16 +83,14 @@ fn repo_root(state: &AppState, session_id: &str) -> Result<PathBuf> {
 ///
 /// The answer is about what is running rather than about what is on disk, so a pane asking
 /// as it draws costs nothing but a map read.
-pub(crate) fn status(state: &AppState, session_id: &str, file_path: &str) -> Result<LspStatus> {
-    asked(state, session_id, |servers| {
-        servers.status(session_id, file_path)
-    })
+pub(crate) fn status(state: &AppState, session_id: &str, file_path: &str) -> LspStatus {
+    state.lsp.status(session_id, file_path)
 }
 
 /// What every language server running for this session is doing right now, for the status
 /// bar along the bottom of the window.
-pub(crate) fn working(state: &AppState, session_id: &str) -> Result<Vec<LspWork>> {
-    asked(state, session_id, |servers| servers.working(session_id))
+pub(crate) fn working(state: &AppState, session_id: &str) -> Vec<LspWork> {
+    state.lsp.working(session_id)
 }
 
 /// Tell the server a file is open and what is in it, starting the server if this is the
@@ -283,14 +156,8 @@ pub(crate) fn places(
 /// reply and has been sitting on it ever since, so this is a read rather than a question
 /// anything waits on. Empty for a file nothing serves and for a server that has not started
 /// yet - the window asks once its file is `Ready`, which is when there is a reply to read.
-pub(crate) fn trigger_characters(
-    state: &AppState,
-    session_id: &str,
-    file_path: &str,
-) -> Result<Vec<char>> {
-    asked(state, session_id, |servers| {
-        servers.trigger_characters(session_id, file_path)
-    })
+pub(crate) fn trigger_characters(state: &AppState, session_id: &str, file_path: &str) -> Vec<char> {
+    state.lsp.trigger_characters(session_id, file_path)
 }
 
 /// What the name at this place is called, as the server would rename it.

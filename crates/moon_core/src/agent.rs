@@ -375,12 +375,11 @@ fn stream_reader<R: Read>(mut reader: R, prefix: &'static str, log: AgentLog) ->
     Ok(collected)
 }
 
-pub fn command_exists(command: &str) -> Result<bool> {
+pub fn command_exists(command: &str) -> bool {
     if crate::shell_path::runs_bundled(command) {
-        return Ok(true);
+        return true;
     }
-    let path = crate::shell_path::tools_path_of_the_current_user()?;
-    Ok(command_exists_on(path.as_ref(), command))
+    command_exists_on(crate::shell_path::installed_tools_path().as_ref(), command)
 }
 
 /// Whether one of the folders of `path`, a `PATH`, holds a program of this name.
@@ -396,21 +395,11 @@ fn command_exists_on(path: &std::ffi::OsStr, command: &str) -> bool {
 /// Which agents the user moon runs as has installed.
 pub fn detect_agent_availability() -> crate::api::AgentAvailability {
     crate::api::AgentAvailability {
-        // Built in: see `crate::shell_path::runs_bundled`.
-        minerve: true,
-        ..detect_agent_availability_on(crate::shell_path::installed_tools_path().as_ref())
-    }
-}
-
-/// Which agents are found on `path`, the login `PATH` of whoever would run them - a person's
-/// own, on a server that gives each a Unix user: see `crate::agent_sessions::availability_in`.
-pub fn detect_agent_availability_on(path: &std::ffi::OsStr) -> crate::api::AgentAvailability {
-    crate::api::AgentAvailability {
-        claude: command_exists_on(path, "claude"),
-        codex: command_exists_on(path, "codex"),
-        opencode: command_exists_on(path, "opencode"),
-        pi: command_exists_on(path, "pi"),
-        minerve: command_exists_on(path, "minerve"),
+        claude: command_exists("claude"),
+        codex: command_exists("codex"),
+        opencode: command_exists("opencode"),
+        pi: command_exists("pi"),
+        minerve: command_exists("minerve"),
     }
 }
 
@@ -442,9 +431,6 @@ pub fn agent_options(availability: crate::api::AgentAvailability) -> Vec<crate::
         kind,
         label: label.to_string(),
         available: agent_is_available(availability, kind),
-        // Said for one person, by `crate::agent_sessions::agent_options_for`.
-        logged_in: None,
-        log_in_command: None,
     })
     .collect()
 }

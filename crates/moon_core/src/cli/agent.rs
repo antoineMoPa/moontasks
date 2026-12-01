@@ -189,14 +189,12 @@ pub fn run(command: AgentCommand) -> Result<()> {
         println!("{}", help_text());
         return Ok(());
     }
-    let folder =
+    let repo_path =
         project_root(&std::env::current_dir().context("failed to read the current directory")?)?;
-    // The checkout the board is in, which is not this folder in a person's own work tree.
-    let repo_path = store::board_checkout(&folder)?;
     let said = match command {
         AgentCommand::Help => unreachable!("the help was printed above"),
         AgentCommand::List => list(&repo_path)?,
-        AgentCommand::Start { task, agent } => start(&folder, &task, agent)?,
+        AgentCommand::Start { task, agent } => start(&repo_path, &task, agent)?,
         AgentCommand::View { task, wanted } => view(&repo_path, &task, wanted)?,
         AgentCommand::Tell { task, line } => tell(&repo_path, &task, &line)?,
     };
@@ -314,18 +312,17 @@ pub fn list(repo_path: &Path) -> Result<String> {
 }
 
 /// Start an agent on a task, in the window open on the board's repo - or in the `moon serve`
-/// this shell is a tab of - and say what its run is called. `folder` is the one this shell is
-/// in, which the agent comes up in: the board's repo, or a person's own work tree of it.
-pub fn start(folder: &Path, task: &str, agent: AgentKind) -> Result<String> {
-    let task = Task::named(&store::board_checkout(folder)?, task)?;
-    let moon = instances::moon_for_board(folder).with_context(|| {
+/// this shell is a tab of - and say what its run is called.
+pub fn start(repo_path: &Path, task: &str, agent: AgentKind) -> Result<String> {
+    let task = Task::named(repo_path, task)?;
+    let moon = instances::moon_for_board(repo_path).with_context(|| {
         format!(
             "no {PROGRAM} window is open on {}: an agent runs in a shell a window holds, so \
              open one there with `{PROGRAM} tasks`",
-            folder.display()
+            repo_path.display()
         )
     })?;
-    let run = instances::start_agent(moon, folder, &task.id, agent)?;
+    let run = instances::start_agent(moon, repo_path, &task.id, agent)?;
     Ok(format!("started {run} on {HANDLE_MARK}{}\n", task.handle))
 }
 

@@ -68,24 +68,7 @@ pub fn title_of(fragment_path: &Path) -> String {
 pub fn codex_home() -> PathBuf {
     match std::env::var_os("CODEX_HOME") {
         Some(codex_home) if !codex_home.is_empty() => PathBuf::from(codex_home),
-        _ => codex_home_in(Path::new(
-            &std::env::var_os("HOME").expect("HOME is set for a user's process"),
-        )),
-    }
-}
-
-/// Where the Codex of the Unix user with this home keeps them. A person's Codex is started
-/// without the server's `CODEX_HOME`, so it is always the one in their home.
-pub fn codex_home_in(home: &Path) -> PathBuf {
-    home.join(".codex")
-}
-
-/// Where the Codex of whoever owns this home keeps them: a run's Codex is its owner's - see
-/// [`crate::agent_sessions::AgentHome`].
-pub fn codex_home_of(home: &crate::agent_sessions::AgentHome) -> PathBuf {
-    use crate::agent_sessions::AgentHome;
-    match home {
-        AgentHome::OfTheServer => codex_home(),
-        AgentHome::Of(person) => codex_home_in(&person.unix_user.home),
+        _ => Path::new(&std::env::var_os("HOME").expect("HOME is set for a user's process"))
+            .join(".codex"),
     }
 }

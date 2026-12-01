@@ -1,8 +1,7 @@
 //! The routes a review is read and changed through: its session, its files and what is in them,
 //! the comments on it, and what is staged and committed.
 //!
-//! Whatever reads or changes the project is done through [`session_work`], as the person the
-//! session belongs to. What only changes what the server itself holds of a session - its
+//! Whatever reads or changes the project is done through [`session_work`]. What only changes what the server itself holds of a session - its
 //! agent, its comments, a dispatch being stopped - is done where the request is.
 
 use std::convert::Infallible;
@@ -28,7 +27,7 @@ use crate::{
     service,
 };
 
-use super::{core_session_work, for_person, mark_activity, session_work};
+use super::{core_session_work, mark_activity, run_off_the_async_workers, session_work};
 
 pub(super) async fn session_submodules(
     AxumPath(session_id): AxumPath<String>,
@@ -43,16 +42,12 @@ pub(super) async fn session_submodules(
 
 pub(super) async fn open_session(
     State(state): State<AppState>,
-    State(profiles): State<super::profiles::Profiles>,
     Extension(user): Extension<super::users::UserId>,
     Json(request): Json<OpenSessionRequest>,
 ) -> Result<Json<SessionOpened>, AppError> {
     mark_activity(&state);
-    // There is no session yet to say whose the work is: it is whoever is opening one, and
-    // finding the project is already git run as them.
-    let owner = profiles.session_owner(&user)?;
-    let opened = for_person(owner.person.clone(), move || {
-        service::open_session_for_profile(&state, request, Some(owner))
+    let opened = run_off_the_async_workers(move || {
+        service::open_session_for_key(&state, request, Some(user.to_string()))
     })
     .await?;
     Ok(Json(opened))
@@ -405,21 +400,11 @@ pub(super) async fn suggest_commit_message(
 pub(super) async fn start_commit_run(
     AxumPath(session_id): AxumPath<String>,
     State(state): State<AppState>,
-    State(profiles): State<super::profiles::Profiles>,
-    Extension(user): Extension<super::users::UserId>,
     Json(action): Json<crate::committing::CommitAction>,
 ) -> Result<impl IntoResponse, AppError> {
     mark_activity(&state);
-    let env = profiles.git_environment(&user)?;
-    let namespace = profiles.namespace(&user);
     let terminal_id = session_work(state, session_id, move |state, session_id| {
-        crate::committing::start_commit_run_personal(
-            state,
-            session_id,
-            &action,
-            Some(&namespace),
-            env,
-        )
+        crate::committing::start_commit_run(state, session_id, &action)
     })
     .await?;
     Ok(Json(crate::api::CommitRunStarted { terminal_id }))
@@ -428,18 +413,10 @@ pub(super) async fn start_commit_run(
 pub(super) async fn commit_run_outcome(
     AxumPath((session_id, terminal_id)): AxumPath<(String, String)>,
     State(state): State<AppState>,
-    State(profiles): State<super::profiles::Profiles>,
-    Extension(user): Extension<super::users::UserId>,
 ) -> Result<impl IntoResponse, AppError> {
     mark_activity(&state);
-    let namespace = profiles.namespace(&user);
     let exit_code = session_work(state, session_id, move |state, session_id| {
-        crate::committing::commit_run_outcome_personal(
-            state,
-            session_id,
-            &terminal_id,
-            Some(&namespace),
-        )
+        crate::committing::commit_run_outcome(state, session_id, &terminal_id)
     })
     .await?;
     Ok(Json(crate::api::CommitRunOutcome { exit_code }))

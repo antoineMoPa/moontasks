@@ -9,10 +9,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::{VisualizationList, VisualizationPage};
-use crate::{
-    agent_sessions::AgentHome,
-    api::{AppError, AppState},
-};
+use crate::api::{AppError, AppState};
 
 #[derive(Serialize, Deserialize)]
 pub struct PageQuery {
@@ -24,8 +21,7 @@ pub async fn announced(
     AxumPath(session_id): AxumPath<String>,
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, AppError> {
-    // Reading the rollouts and copying fragments is file work, kept off the async workers -
-    // and done for whoever is asking, who the copies in the project are then written as.
+    // Reading the rollouts and copying fragments is file work, kept off the async workers.
     let visualizations =
         crate::server::core_session_work(state, session_id, super::on_tasks::announced).await?;
     Ok(Json(VisualizationList { visualizations }))
@@ -46,14 +42,11 @@ pub async fn page(
 
 /// The page for a fragment one of Codex's threads holds, or for one kept in a task folder of the
 /// session's repo, and nothing else: the path comes from whoever is asking.
-///
-/// The Codex is the asking person's own: what somebody else's shows is kept on a task, or is
-/// not theirs to see - see [`super::on_tasks::announced`].
 pub fn page_of(state: &AppState, session_id: &str, fragment_path: &str) -> anyhow::Result<String> {
     let repo_path =
         crate::api::with_session(state, session_id, |session| Ok(session.repo_path.clone()))?;
     let fragment_path = std::path::Path::new(fragment_path);
-    let codex_home = super::codex_home_of(&AgentHome::of_session(state, session_id)?);
+    let codex_home = super::codex_home();
     anyhow::ensure!(
         super::directives::is_thread_fragment(&codex_home, fragment_path)
             || super::on_tasks::is_task_copy(&repo_path, fragment_path),

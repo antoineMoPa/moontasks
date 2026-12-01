@@ -122,10 +122,7 @@ fn open_boards(state: &AppState) -> Vec<(PathBuf, String)> {
         sessions
     };
     let mut boards: Vec<(PathBuf, String)> = Vec::new();
-    for (session_id, folder) in sessions {
-        let Ok(repo_path) = store::board_checkout(&folder) else {
-            continue;
-        };
+    for (session_id, repo_path) in sessions {
         if !store::tasks_root(&repo_path).is_dir() {
             continue;
         }

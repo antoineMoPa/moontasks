@@ -38,14 +38,7 @@ pub fn start_workspace_shell(
 ) -> anyhow::Result<String> {
     let repo_path =
         crate::api::with_session(state, session_id, |session| Ok(session.repo_path.clone()))?;
-    spawn_workspace_shell(
-        state,
-        session_id,
-        repo_path.clone(),
-        repo_path,
-        command,
-        Vec::new(),
-    )
+    spawn_workspace_shell(state, session_id, repo_path.clone(), repo_path, command)
 }
 
 /// A login shell started in a folder of the repo rather than at its root: what
@@ -60,14 +53,7 @@ pub fn start_workspace_shell_in_folder(
     let repo_path =
         crate::api::with_session(state, session_id, |session| Ok(session.repo_path.clone()))?;
     validate_workspace_folder(&repo_path, folder)?;
-    spawn_workspace_shell(
-        state,
-        session_id,
-        repo_path,
-        folder.to_path_buf(),
-        None,
-        Vec::new(),
-    )
+    spawn_workspace_shell(state, session_id, repo_path, folder.to_path_buf(), None)
 }
 
 fn validate_workspace_folder(repo: &Path, folder: &Path) -> anyhow::Result<()> {
@@ -88,15 +74,12 @@ fn spawn_workspace_shell(
     repo_path: PathBuf,
     cwd: PathBuf,
     command: Option<AgentKind>,
-    env: Vec<(String, String)>,
 ) -> anyhow::Result<String> {
     let program = TerminalProgram::of_agent(command);
     // A workspace shell belongs to no task, so its name is the program and the number alone.
     let name = name_for_new_shell(state, &repo_path, None, &program)?;
     state.terminals.spawn(TerminalSpec {
         owner: workspace_owner(state, session_id)?,
-        env,
-        runs_as: crate::api::person_of(state, session_id)?,
         ..TerminalSpec::shell(cwd, command, Some(name))
     })
 }
@@ -111,23 +94,12 @@ pub fn start_workspace_shell_running(
     session_id: &str,
     command: &str,
 ) -> anyhow::Result<String> {
-    start_workspace_shell_running_with_environment(state, session_id, command, Vec::new())
-}
-
-fn start_workspace_shell_running_with_environment(
-    state: &AppState,
-    session_id: &str,
-    command: &str,
-    env: Vec<(String, String)>,
-) -> anyhow::Result<String> {
     let repo_path =
         crate::api::with_session(state, session_id, |session| Ok(session.repo_path.clone()))?;
     let name = name_for_new_shell(state, &repo_path, None, &TerminalProgram::LoginShell)?;
     state.terminals.spawn(TerminalSpec {
         owner: workspace_owner(state, session_id)?,
         name: Some(name),
-        env,
-        runs_as: crate::api::person_of(state, session_id)?,
         ..TerminalSpec::running(repo_path, command)
     })
 }
@@ -141,28 +113,6 @@ fn workspace_owner(state: &AppState, session_id: &str) -> anyhow::Result<Option<
     })
 }
 
-/// Local sessions retain the host's shell settings; personal web sessions get only
-/// their own commit identity. Shared task shells never pass through these routes.
-fn workspace_git_environment(
-    state: &AppState,
-    session_id: &str,
-    profiles: &crate::server::profiles::Profiles,
-    user: &UserId,
-) -> anyhow::Result<Vec<(String, String)>> {
-    crate::api::with_session(state, session_id, |session| {
-        match session.namespace.as_deref() {
-            None => Ok(Vec::new()),
-            Some(namespace) => {
-                anyhow::ensure!(
-                    namespace == profiles.namespace(user),
-                    "Account changed; reload this window"
-                );
-                Ok(profiles.shell_git_environment(user))
-            }
-        }
-    })
-}
-
 fn workspace_terminal_ids(state: &AppState, session_id: &str) -> anyhow::Result<Vec<String>> {
     let owner = workspace_owner(state, session_id)?;
     Ok(state.terminals.terminal_ids_for_owner(owner.as_deref()))
@@ -171,11 +121,8 @@ fn workspace_terminal_ids(state: &AppState, session_id: &str) -> anyhow::Result<
 pub async fn create_terminal(
     AxumPath(session_id): AxumPath<String>,
     State(state): State<AppState>,
-    State(profiles): State<crate::server::profiles::Profiles>,
-    Extension(user): Extension<UserId>,
     Json(request): Json<CreateTerminalRequest>,
 ) -> Result<impl IntoResponse, AppError> {
-    let env = workspace_git_environment(&state, &session_id, &profiles, &user)?;
     let repo_path =
         crate::api::with_session(&state, &session_id, |session| Ok(session.repo_path.clone()))?;
     let command = if request.folder.is_some() {
@@ -188,20 +135,16 @@ pub async fn create_terminal(
         .map(PathBuf::from)
         .unwrap_or_else(|| repo_path.clone());
     validate_workspace_folder(&repo_path, &cwd)?;
-    let terminal_id = spawn_workspace_shell(&state, &session_id, repo_path, cwd, command, env)?;
+    let terminal_id = spawn_workspace_shell(&state, &session_id, repo_path, cwd, command)?;
     Ok(Json(TerminalCreated { terminal_id }))
 }
 
 pub async fn run_in_shell(
     AxumPath(session_id): AxumPath<String>,
     State(state): State<AppState>,
-    State(profiles): State<crate::server::profiles::Profiles>,
-    Extension(user): Extension<UserId>,
     Json(request): Json<RunInShellRequest>,
 ) -> Result<impl IntoResponse, AppError> {
-    let env = workspace_git_environment(&state, &session_id, &profiles, &user)?;
-    let terminal_id =
-        start_workspace_shell_running_with_environment(&state, &session_id, &request.command, env)?;
+    let terminal_id = start_workspace_shell_running(&state, &session_id, &request.command)?;
     Ok(Json(TerminalCreated { terminal_id }))
 }
 
@@ -317,7 +260,7 @@ pub async fn rename_terminal(
     State(state): State<AppState>,
     Json(request): Json<TerminalNameRequest>,
 ) -> Result<impl IntoResponse, AppError> {
-    // The name is written on the run's card, as whoever renamed it.
+    // The name is written on the run's card.
     crate::server::session_work(state, session_id, move |state, session_id| {
         rename(state, session_id, &terminal_id, &request.name)
     })

@@ -64,8 +64,6 @@ fn run_an_agent(repo: &Path, task_id: &str, terminal_id: &str, name: &str, held_
         agent_session_id: None,
         name: Some(name.to_string()),
         started_at_unix: 0,
-        started_by: None,
-        work_tree: None,
         started_by_hook: None,
         for_review: None,
     });

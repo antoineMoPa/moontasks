@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use super::{
     ANSWER_TIMEOUT, Answer, Ask, Instance, ask_process, dir, home_instances_dir, launch_in,
-    listen_on_own_socket, pick_file, running, server::ServerAsks, socket_path, socket_path_from,
-    window::ShellAsks, window_of, windows_for, wire, write_record,
+    listen_on_own_socket, pick_file, running, server::ServerAsks, socket_path, window::ShellAsks,
+    window_of, windows_for, wire, write_record,
 };
 
 fn instance(pid: u32, project_path: &str) -> Instance {
@@ -128,34 +128,6 @@ fn the_records_live_beside_the_settings() {
     let dir = home_instances_dir().expect("expected a directory");
 
     assert!(dir.ends_with(".moontasks/instances"), "got {dir:?}");
-}
-
-/// A moon listens beside the records, in its own home, and that is where its shells find it.
-/// A server that gives each person a Unix user is the one that listens elsewhere - its shells
-/// run as users who cannot enter its home - and a shell it started is told where, which it
-/// believes for that server's process and no other.
-#[test]
-fn a_server_whose_shells_run_as_other_unix_users_listens_where_they_all_reach_it() {
-    let records = || Some(PathBuf::from("/home/someone/.moontasks/instances"));
-    let beside_the_records = Some(PathBuf::from("/home/someone/.moontasks/instances/7.sock"));
-    let shared = PathBuf::from("/run/moon/7.sock");
-
-    assert_eq!(
-        socket_path_from(7, false, None, records()),
-        beside_the_records
-    );
-    assert_eq!(
-        socket_path_from(7, true, None, records()),
-        Some(shared.clone())
-    );
-    assert_eq!(
-        socket_path_from(7, false, Some(shared.clone()), records()),
-        Some(shared.clone())
-    );
-    assert_eq!(
-        socket_path_from(8, false, Some(shared), records()),
-        Some(PathBuf::from("/home/someone/.moontasks/instances/8.sock"))
-    );
 }
 
 /// A window writes as it runs, so a test run must not be able to reach the real records - it
@@ -826,7 +798,7 @@ fn a_server_tells_and_shows_the_shells_it_holds() {
         time::{Duration, Instant},
     };
 
-    use crate::{display::started::OnThisScreen, server::profiles::Profiles, terminal::Shown};
+    use crate::{display::started::OnThisScreen, terminal::Shown};
 
     let folder = temporary_project("served");
     let state = crate::server::build_state(Arc::new(Mutex::new(Instant::now())));
@@ -847,8 +819,7 @@ fn a_server_tells_and_shows_the_shells_it_holds() {
         "{error}"
     );
 
-    let profiles = Profiles::kept_at(&folder.join("secret")).expect("expected profiles");
-    server.shells_held_by(state.core.clone(), Arc::new(profiles));
+    server.shells_held_by(state.core.clone());
     super::tell(moon, &terminal_id, "echo told-$((6 * 7))").expect("expected the line taken");
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {

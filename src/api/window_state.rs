@@ -19,7 +19,7 @@ pub(crate) struct AppState {
     pub(crate) display: Arc<crate::display::ServerDisplay>,
     /// The language servers running for these reviews. Repo-side like the shells beside it,
     /// because a server has to read the files it answers about - see [`crate::lsp`].
-    pub(crate) lsp: Arc<crate::lsp::LanguageServers>,
+    pub(crate) lsp: Arc<moon_lsp::LspRegistry>,
 }
 
 impl AppState {
@@ -28,7 +28,7 @@ impl AppState {
         Self {
             core: moon_core::api::AppState::build(last_activity, crate::palette_history::path()),
             display: Arc::default(),
-            lsp: Arc::new(crate::lsp::LanguageServers::new()),
+            lsp: Arc::new(crate::lsp::make_registry()),
         }
     }
 }

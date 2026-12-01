@@ -9,11 +9,6 @@
 //! The copy is what is shown from then on, the pane beside the running agent included, so a
 //! visualization has one pane whether it was opened by the agent or from the task. A fragment
 //! the agent rewrites is copied again.
-//!
-//! Where each person has a Unix user, the Codex home is the one of whoever started the run -
-//! see [`AgentHome`] - and the copy is how everybody else gets to see what it shows: the
-//! fragment is read out of that home, and the copy is written by whoever is asking, like
-//! everything else of the project's.
 
 use std::{fs, path::Path};
 
@@ -21,7 +16,6 @@ use anyhow::{Context, Result};
 
 use super::VisualizationView;
 use crate::{
-    agent_sessions::AgentHome,
     api::{AgentKind, AppState},
     moontasks::{
         TaskResourceKind,
@@ -32,26 +26,18 @@ use crate::{
 /// The folder of a task a visualization is kept in.
 pub const TASK_VISUALIZATIONS_DIR: &str = "visualizations";
 
-/// Every visualization the server's terminals have announced that whoever is asking may see,
-/// with the ones a task's run announced kept on that task and answered by their copy.
+/// Every visualization the server's terminals have announced, with the ones a task's run
+/// announced kept on that task and answered by their copy.
 pub fn announced(state: &AppState, session_id: &str) -> Result<Vec<VisualizationView>> {
-    // The checkout the board is in, which is not the session's own folder for a person in a
-    // work tree of theirs.
     let repo_path =
-        store::board_checkout(&crate::api::with_session(state, session_id, |session| {
-            Ok(session.repo_path.clone())
-        })?)?;
-    let asking = AgentHome::of_session(state, session_id)?;
+        crate::api::with_session(state, session_id, |session| Ok(session.repo_path.clone()))?;
     let mut views = Vec::new();
-    for (home, view) in state.terminals.visualizations()? {
+    for view in state.terminals.visualizations() {
         match task_keeping(state, &repo_path, &view)? {
             Some(task_id) => {
-                views.push(keep_in_task_folder(&repo_path, &task_id, &home, view)?);
+                views.push(keep_in_task_folder(&repo_path, &task_id, view)?);
             }
-            // Kept on no task of this board, it is only in the Codex home of whoever's run
-            // announced it, and is theirs alone to look at.
-            None if home.has_the_owner_of(&asking) => views.push(view),
-            None => {}
+            None => views.push(view),
         }
     }
     Ok(views)
@@ -78,11 +64,10 @@ fn task_keeping(
 }
 
 /// Copy the fragment into the task's folder when the copy is missing or older, put it on the
-/// task, and answer the view as the copy. `home` is the one the fragment is in.
+/// task, and answer the view as the copy.
 fn keep_in_task_folder(
     repo_path: &Path,
     task_id: &str,
-    home: &AgentHome,
     view: VisualizationView,
 ) -> Result<VisualizationView> {
     let task_dir = store::task_dir(repo_path, task_id)?;
@@ -92,15 +77,9 @@ fn keep_in_task_folder(
         .expect("an announced fragment is a file in its thread's folder");
     let copy_path = task_dir.join(TASK_VISUALIZATIONS_DIR).join(file_name);
 
-    // Read as somebody who may read that home, and written as this thread is: for whoever is
-    // asking, so the copy is theirs and the project's group's, and never the server's own.
-    let rewritten = home.reading(|| match is_stale(fragment_path, &copy_path)? {
-        true => fs::read(fragment_path)
-            .map(Some)
-            .with_context(|| format!("failed to read {}", view.fragment_path)),
-        false => Ok(None),
-    })??;
-    if let Some(fragment) = rewritten {
+    if is_stale(fragment_path, &copy_path)? {
+        let fragment = fs::read(fragment_path)
+            .with_context(|| format!("failed to read {}", view.fragment_path))?;
         fs::create_dir_all(
             copy_path
                 .parent()
@@ -159,8 +138,6 @@ fn record_on_task(repo_path: &Path, task_id: &str, copy_path: &Path) -> Result<(
         terminal_owner: None,
         agent_session_id: None,
         started_at_unix: store::now_unix(),
-        started_by: None,
-        work_tree: None,
         started_by_hook: None,
         for_review: None,
     });
@@ -168,15 +145,10 @@ fn record_on_task(repo_path: &Path, task_id: &str, copy_path: &Path) -> Result<(
 }
 
 /// Whether a path is a visualization kept in one of the repo's task folders - the other kind of
-/// path a page is built from, besides a Codex thread's fragment. `folder` is the one the
-/// session asking is open on, and the task folders are its board's - see
-/// [`store::board_checkout`].
-pub fn is_task_copy(folder: &Path, fragment_path: &Path) -> bool {
-    let Ok(repo_path) = store::board_checkout(folder) else {
-        return false;
-    };
+/// path a page is built from, besides a Codex thread's fragment.
+pub fn is_task_copy(repo_path: &Path, fragment_path: &Path) -> bool {
     let (Ok(tasks_root), Ok(fragment_path)) = (
-        fs::canonicalize(store::tasks_root(&repo_path)),
+        fs::canonicalize(store::tasks_root(repo_path)),
         fs::canonicalize(fragment_path),
     ) else {
         return false;

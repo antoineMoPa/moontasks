@@ -1,5 +1,4 @@
-//! Reading the sessions from where each agent keeps them: under the home of whoever is asking
-//! - see [`super::homes`].
+//! Reading the sessions from where each agent keeps them, under the home directory.
 
 use std::{
     io::BufRead,
@@ -9,7 +8,7 @@ use std::{
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
-use super::{AgentHome, AgentSessionView};
+use super::AgentSessionView;
 use crate::api::{AgentAvailability, AgentKind, AppState};
 
 /// How many sessions each agent contributes. The modal is for finding the one that was just
@@ -26,25 +25,16 @@ const TITLE_MAX_CHARS: usize = 80;
 /// every repo's sessions in one tree, so the newest files are read until enough match.
 const CODEX_FILE_SCAN_CAP: usize = 200;
 
-/// The recent sessions of every agent the asking person has installed, for the repo this
-/// review session is on. Theirs alone: a session is attached by starting the agent on it,
-/// which is started as them.
+/// The recent sessions of every installed agent, for the repo this review session is on.
 pub fn list_for_session(state: &AppState, session_id: &str) -> Result<Vec<AgentSessionView>> {
     let repo_path =
         crate::api::with_session(state, session_id, |session| Ok(session.repo_path.clone()))?;
-    let home = AgentHome::of_session(state, session_id)?;
-    let availability = super::availability_in(state, &home)?;
-    home.reading(|| list_recent(&repo_path, &home, availability))?
+    list_recent(&repo_path, state.agent_availability)
 }
 
 /// The recent sessions of every installed agent, newest first across all of them.
-fn list_recent(
-    repo_path: &Path,
-    home: &AgentHome,
-    availability: AgentAvailability,
-) -> Result<Vec<AgentSessionView>> {
-    let home_dir = home
-        .dir()
+fn list_recent(repo_path: &Path, availability: AgentAvailability) -> Result<Vec<AgentSessionView>> {
+    let home_dir = super::home_dir()
         .context("HOME is not set, so there is nowhere to read agent sessions from")?;
     let mut sessions = Vec::new();
     if availability.claude {
@@ -54,7 +44,7 @@ fn list_recent(
         sessions.extend(codex_sessions(repo_path, &home_dir)?);
     }
     if availability.opencode {
-        sessions.extend(opencode_sessions(repo_path, home)?);
+        sessions.extend(opencode_sessions(repo_path)?);
     }
     sessions.sort_by(|a, b| b.updated_at_unix.cmp(&a.updated_at_unix));
     Ok(sessions)
@@ -295,12 +285,10 @@ struct OpenCodeSessionRow {
     directory: String,
 }
 
-/// OpenCode is asked for its sessions rather than read, and answers with those of the user it
-/// is run as: so it is run as the owner of the home, on the `PATH` the availability check
+/// OpenCode is asked for its sessions rather than read, on the `PATH` the availability check
 /// found it on.
-fn opencode_sessions(repo_path: &Path, home: &AgentHome) -> Result<Vec<AgentSessionView>> {
-    let output = home
-        .command("opencode")?
+fn opencode_sessions(repo_path: &Path) -> Result<Vec<AgentSessionView>> {
+    let output = crate::shell_path::installed_tool("opencode")?
         .args(["session", "list", "--format", "json"])
         .output()
         .context("failed to run opencode session list")?;

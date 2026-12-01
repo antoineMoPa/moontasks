@@ -44,7 +44,6 @@ fn renaming_a_tasks_run_writes_the_name_on_the_task() {
             owner: Some(crate::moontasks::store::run_owner(&repo_path, TASK)),
             name: Some("claude - 1".to_string()),
             type_ahead: None,
-            runs_as: None,
         })
         .expect("expected a shell");
     fixture.write(

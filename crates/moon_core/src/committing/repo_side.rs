@@ -32,29 +32,12 @@ const STATUS_VARIABLE: &str = "MOONTASKS_RUN_STATUS";
 /// The two files one review's run uses. They live in the temp dir rather than in the repo, so
 /// nothing a run needs can end up staged by the next one; a review runs one command at a time,
 /// so its own id is enough to name them apart from every other review's.
-///
-/// On a server that gives each person a Unix user both are the person's: the message is
-/// written, and the status read and taken away, by a thread working as them, and the shell
-/// between the two runs as them - see [`crate::unix_users::as_user`].
 fn run_message_path(session_id: &str) -> std::path::PathBuf {
-    run_files_dir().join(format!("moontasks-run-{session_id}.message"))
+    std::env::temp_dir().join(format!("moontasks-run-{session_id}.message"))
 }
 
 fn run_status_path(session_id: &str) -> std::path::PathBuf {
-    run_files_dir().join(format!("moontasks-run-{session_id}.status"))
-}
-
-/// The temp dir every Unix user of a machine can write in.
-const EVERYONES_TEMP_DIR: &str = "/tmp";
-
-/// Where the runs' files are kept: this process's temp dir, and on a server that gives each
-/// person a Unix user the one they can all write in - the server's own may be root's alone,
-/// where root has a `TMPDIR`.
-fn run_files_dir() -> std::path::PathBuf {
-    match crate::unix_users::each_person_has_one() {
-        true => std::path::PathBuf::from(EVERYONES_TEMP_DIR),
-        false => std::env::temp_dir(),
-    }
+    std::env::temp_dir().join(format!("moontasks-run-{session_id}.status"))
 }
 
 /// What the pane is told when the shell a run was going in disappeared before the command said
@@ -92,10 +75,10 @@ pub fn read_commit_state(
         behind,
         staged_files,
         unstaged_count,
-        gh_installed: crate::agent::command_exists("gh")?,
+        gh_installed: crate::agent::command_exists("gh"),
         message_agent_installed: match message_agent {
             AgentKind::None => false,
-            agent => crate::agent::command_exists(program_of(agent).program)?,
+            agent => crate::agent::command_exists(program_of(agent).program),
         },
     })
 }
@@ -173,23 +156,16 @@ fn open_pr_step(state: &CommitState) -> Result<String> {
 ///
 /// The script prints the command first, so the pane shows what ran the way a prompt would
 /// have; then it writes down how the command went; then it hands the pty to an interactive
-/// login shell, so the output stays on screen above a shell to carry on in. `login_shell` is
-/// that of whoever the run is for.
-fn run_script(command: &str, personal: bool, login_shell: &str) -> String {
+/// login shell, so the output stays on screen above a shell to carry on in.
+fn run_script(command: &str, login_shell: &str) -> String {
     let printed = single_quoted(command);
     let shell = single_quoted(login_shell);
-    let mut lines = vec![
+    let lines = [
         format!("printf '%s\\n' {printed}"),
         command.to_string(),
         format!("echo $? > \"${STATUS_VARIABLE}\""),
+        format!("exec {shell} -l"),
     ];
-    if personal {
-        // Keep personal Git identity and restricted helpers in the follow-on shell, but
-        // require a new authenticated action to supply credentials for another push.
-        lines
-            .push("unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN".into());
-    }
-    lines.push(format!("exec {shell} -l"));
     lines.join("\n")
 }
 
@@ -316,16 +292,6 @@ pub fn start_commit_run(
     session_id: &str,
     action: &CommitAction,
 ) -> Result<String> {
-    start_commit_run_personal(state, session_id, action, None, Vec::new())
-}
-
-pub fn start_commit_run_personal(
-    state: &crate::api::AppState,
-    session_id: &str,
-    action: &CommitAction,
-    namespace: Option<&str>,
-    mut environment: Vec<(String, String)>,
-) -> Result<String> {
     crate::api::ensure_session_is_writable(state, session_id)?;
     let (repo_path, pathspec) = repo_of(state, session_id)?;
     // What the run does is the repo's alone; the agent that writes messages has no say in it.
@@ -334,12 +300,8 @@ pub fn start_commit_run_personal(
 
     // Whatever the last run left behind is not this run's answer, and a message left from a
     // commit that is over must not be what the next one takes.
-    let run_id = namespace.map_or_else(
-        || session_id.to_string(),
-        |n| format!("{session_id}-{}", n.replace(':', "-")),
-    );
-    let message_path = run_message_path(&run_id);
-    let status_path = run_status_path(&run_id);
+    let message_path = run_message_path(session_id);
+    let status_path = run_status_path(session_id);
     let _ = std::fs::remove_file(&status_path);
     match action.commit_message() {
         Some(message) => std::fs::write(&message_path, message)
@@ -351,21 +313,14 @@ pub fn start_commit_run_personal(
 
     // One run at a time per review: the pane shows one, and the last one's shell has nothing
     // left to say once the next starts.
-    let owner = run_owner(&run_id);
+    let owner = run_owner(session_id);
     state.terminals.remove_owned_by(&owner);
 
-    environment.extend(vec![
+    let environment = vec![
         (MESSAGE_VARIABLE.into(), message_path.display().to_string()),
         (STATUS_VARIABLE.into(), status_path.display().to_string()),
-    ]);
-    let runs_as = crate::api::person_of(state, session_id)?;
-    // The shell left to carry on in is the one the run started in: the person's own, where
-    // the run is a person's - see `TerminalRegistry::spawn`.
-    let login_shell = match &runs_as {
-        Some(person) => person.unix_user.shell.clone(),
-        None => crate::shell_path::login_shell(),
-    };
-    let script = run_script(&command, namespace.is_some(), &login_shell);
+    ];
+    let script = run_script(&command, &crate::shell_path::login_shell());
     state.terminals.spawn(crate::terminal::TerminalSpec {
         cwd: repo_path,
         program: crate::terminal::TerminalProgram::LoginShell,
@@ -374,7 +329,6 @@ pub fn start_commit_run_personal(
         env: environment,
         owner: Some(owner),
         type_ahead: None,
-        runs_as,
     })
 }
 
@@ -386,22 +340,9 @@ pub fn commit_run_outcome(
     session_id: &str,
     terminal_id: &str,
 ) -> Result<Option<i32>> {
-    commit_run_outcome_personal(state, session_id, terminal_id, None)
-}
-
-pub fn commit_run_outcome_personal(
-    state: &crate::api::AppState,
-    session_id: &str,
-    terminal_id: &str,
-    namespace: Option<&str>,
-) -> Result<Option<i32>> {
     crate::api::with_session(state, session_id, |_| Ok(()))?;
 
-    let run_id = namespace.map_or_else(
-        || session_id.to_string(),
-        |n| format!("{session_id}-{}", n.replace(':', "-")),
-    );
-    let status_path = run_status_path(&run_id);
+    let status_path = run_status_path(session_id);
     // An empty file is `echo` caught halfway through writing it, which is still going.
     let written = std::fs::read_to_string(&status_path).ok();
     let Some(status) = written
@@ -419,7 +360,7 @@ pub fn commit_run_outcome_personal(
 
     let exit_code = status.parse().unwrap_or(SHELL_WENT_AWAY);
     let _ = std::fs::remove_file(&status_path);
-    let _ = std::fs::remove_file(run_message_path(&run_id));
+    let _ = std::fs::remove_file(run_message_path(session_id));
     Ok(Some(exit_code))
 }
 
@@ -639,7 +580,7 @@ mod tests {
     /// `echo` on a line of its own rather than appended to it.
     #[test]
     fn a_run_keeps_the_status_echo_off_the_command_it_runs() {
-        let script = run_script("git push -u origin HEAD", false, "/bin/sh");
+        let script = run_script("git push -u origin HEAD", "/bin/sh");
         let lines: Vec<&str> = script.lines().collect();
 
         assert_eq!(
@@ -660,22 +601,8 @@ mod tests {
     }
 
     #[test]
-    fn personal_run_records_status_then_discards_credentials_but_keeps_identity() {
-        let script = run_script("git push", true, "/bin/sh");
-        let lines: Vec<_> = script.lines().collect();
-        assert_eq!(lines[2], "echo $? > \"$MOONTASKS_RUN_STATUS\"");
-        assert_eq!(
-            lines[3],
-            "unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN"
-        );
-        assert!(!script.contains("GIT_AUTHOR"));
-        assert!(!script.contains("GIT_CONFIG_COUNT"));
-        assert!(lines[4].starts_with("exec "));
-    }
-
-    #[test]
     fn a_command_the_script_prints_is_quoted_so_the_shell_leaves_it_alone() {
-        let script = run_script("git commit -F \"$MOONTASKS_RUN_MESSAGE\"", false, "/bin/sh");
+        let script = run_script("git commit -F \"$MOONTASKS_RUN_MESSAGE\"", "/bin/sh");
 
         assert_eq!(
             script.lines().next(),

@@ -22,7 +22,7 @@ use super::{
     runner::write_log_line,
 };
 use crate::{
-    agent_sessions::{AgentHome, read_session_trace},
+    agent_sessions::read_session_trace,
     api::{AgentKind, AppState},
     moontasks::{service, store},
     terminal::{Shown, TerminalSession},
@@ -172,8 +172,7 @@ pub fn read_trace_of_hook_run(
     task_id: &str,
     run_id: &str,
 ) -> Result<HookRunTrace> {
-    let works_in = service::folder_of(state, session_id)?;
-    let repo_path = store::board_checkout(&works_in)?;
+    let repo_path = service::repo_of(state, session_id)?;
     // A run still going is read up to now.
     write_outputs_of_open_runs();
     let path = match read_agent_trace(&repo_path, task_id, run_id)? {
@@ -189,12 +188,9 @@ pub fn read_trace_of_hook_run(
     if !path.is_file() {
         bail!("nothing was kept of what that run printed");
     }
-    // From the repo's root where the window reads the board's own checkout, and in full where
-    // it is open on a work tree of it.
-    let file_path = match path.strip_prefix(&works_in) {
-        Ok(relative) => relative,
-        Err(_) => path.as_path(),
-    };
+    let file_path = path
+        .strip_prefix(&repo_path)
+        .expect("a run's output is kept inside its repo");
     Ok(HookRunTrace {
         file_path: file_path.display().to_string(),
     })
@@ -216,10 +212,7 @@ fn read_agent_trace(repo_path: &Path, task_id: &str, run_id: &str) -> Result<Opt
     if run.agent == AgentKind::None {
         return Ok(None);
     }
-    let Some(home) = AgentHome::of_run(run.started_by.as_ref())? else {
-        return Ok(None);
-    };
-    read_session_trace(run.agent, agent_session_id, &home)
+    read_session_trace(run.agent, agent_session_id)
 }
 
 /// Take away all but the newest [`OUTPUTS_KEPT`] runs' files.

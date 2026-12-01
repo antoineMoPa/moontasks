@@ -60,11 +60,9 @@ pub struct ServerState {
 }
 
 pub struct RepoSession {
+    /// The pass key the session was opened with, by its user id, for one opened over HTTP: its
+    /// selection, comments and workspace shells are kept apart from every other key's.
     pub namespace: Option<String>,
-    /// Who this session works for on a server that gives each person a Unix user: what it
-    /// starts runs as them - see [`crate::unix_users`]. `None` everywhere else, where
-    /// everything runs as the server's own user.
-    pub person: Option<crate::unix_users::Person>,
     pub repo_path: PathBuf,
     pub diff_target: DiffTarget,
     pub active_commit: Option<String>,
@@ -76,23 +74,6 @@ pub struct RepoSession {
     /// go-to-definition questions, which are the only files outside it that may be read - see
     /// [`crate::git::FilesNamedOutsideTheRepo`].
     pub files_named_outside_the_repo: crate::git::FilesNamedOutsideTheRepo,
-}
-
-/// Whose a session is: the profile its selection and comments are kept within, and,
-/// on a server that gives each person a Unix user, that person.
-pub struct SessionOwner {
-    pub namespace: String,
-    pub person: Option<crate::unix_users::Person>,
-}
-
-/// A profile and no person, which is every session of a server that runs as one user.
-impl From<&str> for SessionOwner {
-    fn from(namespace: &str) -> Self {
-        Self {
-            namespace: namespace.to_string(),
-            person: None,
-        }
-    }
 }
 
 impl RepoSession {
@@ -182,11 +163,6 @@ where
         .get_mut(session_id)
         .ok_or_else(|| anyhow!("unknown session"))?;
     f(session)
-}
-
-/// The person a session works for - see [`RepoSession::person`].
-pub fn person_of(state: &AppState, session_id: &str) -> Result<Option<crate::unix_users::Person>> {
-    with_session(state, session_id, |session| Ok(session.person.clone()))
 }
 
 pub fn ensure_session_is_writable(state: &AppState, session_id: &str) -> Result<()> {

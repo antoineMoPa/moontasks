@@ -131,8 +131,6 @@ pub(crate) fn offer_agents(app: &mut App, agents: &[AgentKind], selected: AgentK
                 kind: *kind,
                 label: kind.label().to_string(),
                 available: true,
-                logged_in: None,
-                log_in_command: None,
             })
             .collect(),
         selected_agent: selected,

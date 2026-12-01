@@ -281,7 +281,11 @@ pub fn call_tool(board: &Board, tool: Tool, arguments: Value) -> Result<String> 
         Tool::AgentStart => {
             let started: StartedAgent = read_arguments(tool, arguments)?;
             let task = board.resolve_task_named(started.task.as_deref())?;
-            agent::start(&board.folder, &task.id, agent::agent_named(&started.agent)?)
+            agent::start(
+                &board.repo_path,
+                &task.id,
+                agent::agent_named(&started.agent)?,
+            )
         }
         Tool::AgentView => {
             let viewed: ViewedAgent = read_arguments(tool, arguments)?;
