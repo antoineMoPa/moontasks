@@ -50,13 +50,6 @@ pub(crate) enum PaneKind {
     Visualization,
     /// A Minerve run's conversation - see [`crate::native::conversation_pane`].
     Conversation,
-    /// Another program's window, in a session moon is the window manager of - see
-    /// [`crate::native::application_pane`].
-    #[cfg(target_os = "linux")]
-    Application,
-    /// The server's desktop, with the windows of the applications started on it - see
-    /// [`crate::native::display_pane`].
-    Display,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -148,20 +141,6 @@ pub(crate) enum Pane {
     Conversation {
         terminal_id: String,
     },
-    /// A window another program opened, which X draws over this pane - see
-    /// [`crate::native::application_pane`]. Nothing of it is worth keeping with the layout: the
-    /// window belongs to a program that will not be running the next time moon is.
-    #[cfg(target_os = "linux")]
-    Application {
-        /// The window's X id, which is what the launcher is told to move and hide.
-        client: u32,
-        /// What the window calls itself, which it renames as it goes.
-        title: String,
-    },
-    /// The server's desktop: a virtual X screen on the server, with the applications started
-    /// on it - see [`crate::native::display_pane`]. A server has one desktop, so the pane
-    /// carries no id.
-    Display,
     /// A pane of a kind this moon does not have, in a layout an older or newer moon saved -
     /// the reviews tab, which the cards' review rows replaced. It is read so the layout around
     /// it still opens, and closed before anything is drawn - see
@@ -177,8 +156,6 @@ impl PaneKind {
         match self {
             Self::Terminal => true,
             Self::Extension => true,
-            // The applications on the server's desktop, as a shell's program is.
-            Self::Display => true,
             _ => false,
         }
     }
@@ -203,9 +180,6 @@ impl Pane {
             Self::Extension { .. } => PaneKind::Extension,
             Self::Visualization { .. } => PaneKind::Visualization,
             Self::Conversation { .. } => PaneKind::Conversation,
-            #[cfg(target_os = "linux")]
-            Self::Application { .. } => PaneKind::Application,
-            Self::Display => PaneKind::Display,
         }
     }
 
@@ -251,9 +225,6 @@ impl Pane {
                 crate::visualizations::title_of(std::path::Path::new(fragment_path))
             }
             Self::Conversation { .. } => "inspect minerve".to_string(),
-            #[cfg(target_os = "linux")]
-            Self::Application { title, .. } => title.clone(),
-            Self::Display => "desktop".to_string(),
         }
     }
 
@@ -342,9 +313,6 @@ impl Pane {
             | Self::NewTask { .. }
             | Self::Visualization { .. }
             | Self::Conversation { .. } => None,
-            #[cfg(target_os = "linux")]
-            Self::Application { .. } => None,
-            Self::Display => Some(OpenPaneRequest::Display),
         }
     }
 
@@ -462,8 +430,6 @@ pub(crate) enum OpenPaneRequest {
     Extension {
         name: String,
     },
-    /// The server's desktop.
-    Display,
 }
 
 /// The match a file is opened at: the line to bring on screen, and the text that was
@@ -558,19 +524,6 @@ impl PaneView<Pane> for App {
             Pane::Start { title, .. } => format!("Start something in {title}"),
             Pane::NewTask { .. } => "Name this task to make its card".to_string(),
             Pane::Visualization { fragment_path } => fragment_path.clone(),
-            #[cfg(target_os = "linux")]
-            Pane::Application { title, .. } => title.clone(),
-            // With the desktop's name on the server, which the pane itself has no room for.
-            // The window asks the server for it on its clock, so a desktop this window did not
-            // start is without one only until the next tick.
-            Pane::Display => match &self.model.server_display {
-                Some(display) => format!(
-                    "The applications running on the server's desktop\n\nDISPLAY={} in a shell on \
-                     the server opens a program's windows here",
-                    display.name
-                ),
-                None => "The applications running on the server's desktop".to_string(),
-            },
             // The title the program set, which the tab of a named shell does not show - a
             // plain shell's directory, an agent's own status line - and how the tab is renamed.
             Pane::Terminal { terminal_id, .. } => {
@@ -730,9 +683,6 @@ impl PaneView<Pane> for App {
                 let terminal_id = terminal_id.clone();
                 crate::native::conversation_pane::draw(self, ui, &terminal_id);
             }
-            #[cfg(target_os = "linux")]
-            Pane::Application { .. } => crate::native::application_pane::draw(self, ui, pane_id),
-            Pane::Display => crate::native::display_pane::draw(self, ui, pane_id),
         }
     }
 

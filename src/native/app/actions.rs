@@ -397,9 +397,6 @@ impl App {
                 }
             },
         );
-        // And whether the server's desktop is running: a shell's `moon launch` or another
-        // window starts it without this window having asked for anything.
-        self.show_display_if_running();
     }
 
     /// Read the project's commands, which is what the Project menu offers.
@@ -490,8 +487,6 @@ impl App {
             CommandAction::ToggleBlame => crate::native::blame::toggle_in_front(self),
             CommandAction::OpenWorkLog => self.open_work_log(),
             CommandAction::OpenWire => self.open_wire(),
-            CommandAction::StartApplication(command) => self.start_application(command),
-            CommandAction::EndDisplay => self.end_display(),
             CommandAction::GeneratePassKey => self.generate_pass_key(ctx),
             CommandAction::StartQuickTask { title, start } => {
                 crate::native::board::quick_task::start(self, title, start)

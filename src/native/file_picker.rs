@@ -5,8 +5,8 @@
 //! What it lists is read through the [`Backend`](crate::backend::Backend), so the disk it
 //! browses is the one the repos are on - the server's - which is the disk a pick has to be a
 //! path of. Every window picks with it, and none with the OS's dialog: that one browses the
-//! disk of the machine the window is on, which a `--remote` window's repos are not on, is not
-//! there at all in `moon desktop`, and is another dialog on each system.
+//! disk of the machine the window is on, which a `--remote` window's repos are not on, and is
+//! another dialog on each system.
 //!
 //! It is drawn frame after frame rather than blocking until it has a path, so a pick is asked
 //! for with what it is for - a [`PickPurpose`] - and when it is made the path goes to what

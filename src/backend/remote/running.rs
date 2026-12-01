@@ -448,32 +448,6 @@ macro_rules! methods {
             ))
         }
 
-        fn start_application(
-            &self,
-            session_id: &str,
-            request: &crate::api::display::StartApplicationRequest,
-        ) -> Result<crate::api::display::DisplayView> {
-            self.post_json(
-                &format!("/api/session/{session_id}/display/applications"),
-                request,
-            )
-        }
-
-        fn installed_applications(&self) -> Result<crate::api::applications::InstalledApplications> {
-            self.get("/api/applications")
-        }
-
-        fn display(&self) -> Result<Option<crate::api::display::DisplayView>> {
-            self.get("/api/display")
-        }
-
-        fn end_display(&self) -> Result<()> {
-            self.delete("/api/display")
-        }
-
-        fn attach_display(&self) -> Result<crate::backend::Socket> {
-            self.open_socket(&websocket_url(&self.base_url, "/api/display/socket"))
-        }
     };
 }
 

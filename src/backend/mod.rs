@@ -6,8 +6,6 @@
 
 pub(crate) mod local;
 pub(crate) mod remote;
-#[cfg(all(test, target_os = "linux"))]
-mod remote_display_tests;
 #[cfg(test)]
 mod remote_shell_tests;
 #[cfg(test)]
@@ -172,7 +170,7 @@ pub(crate) trait Backend: Send + Sync + 'static {
     fn send_comment_batch(&self, session_id: &str) -> Result<()>;
     /// Whether a comment can go to an agent already running on a task: its shell has to be
     /// this moon's. Typing into a shell is not offered over HTTP, where a request names a
-    /// terminal id and a shared server holds other people's.
+    /// terminal id and a server holds other windows' shells.
     fn tells_running_agents(&self) -> bool;
     /// Write a comment and paste it into an agent already running on the task.
     fn tell_comment(
@@ -441,26 +439,6 @@ pub(crate) trait Backend: Send + Sync + 'static {
     /// Attach to a shell: everything it has printed, and a handle to type into it. This is
     /// what a terminal pane is built from - see [`egui_tty::TtyStream`].
     fn attach_terminal(&self, session_id: &str, terminal_id: &str) -> Result<egui_tty::TtyStream>;
-
-    /// Start an application on the server's desktop, in the session's repo - and the
-    /// desktop with it, when there was none. See `crate::display`. Only a server on another
-    /// machine is asked: its desktop is what a window there
-    /// cannot be looked at for.
-    fn start_application(
-        &self,
-        session_id: &str,
-        request: &crate::api::display::StartApplicationRequest,
-    ) -> Result<crate::api::display::DisplayView>;
-    /// The applications installed on the server, out of its desktop entries - see
-    /// `crate::desktop_entries`. What `moon › Applications` and the palette offer to start.
-    fn installed_applications(&self) -> Result<crate::api::applications::InstalledApplications>;
-    /// The server's desktop, when one is running - for a window that did not start it.
-    fn display(&self) -> Result<Option<crate::api::display::DisplayView>>;
-    /// End the server's desktop, and every application on it.
-    fn end_display(&self) -> Result<()>;
-    /// Watch the server's desktop: its patches down the socket, and what the person does up
-    /// it - see [`crate::api::display`]. This is what a display pane is built from.
-    fn attach_display(&self) -> Result<Socket>;
 
     /// Whether a language server is behind this file, and whether it has finished starting.
     fn lsp_status(&self, session_id: &str, file_path: &str) -> Result<LspStatus>;

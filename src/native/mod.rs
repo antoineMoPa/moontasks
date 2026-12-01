@@ -3,11 +3,6 @@
 
 pub(crate) mod agent_asks;
 pub(crate) mod app;
-/// Only where a session can be managed: X11, which is Linux here.
-#[cfg(target_os = "linux")]
-pub(crate) mod application_pane;
-pub(crate) mod applications_offered;
-pub(crate) mod background;
 pub(crate) mod bindings;
 pub(crate) mod blame;
 pub(crate) mod board;
@@ -24,7 +19,6 @@ mod crash_report;
 pub(crate) mod definition;
 pub(crate) mod desktop;
 pub(crate) mod diagnostics;
-pub(crate) mod display_pane;
 pub(crate) mod extension_pane;
 pub(crate) mod file_pane;
 pub(crate) mod file_picker;
@@ -76,7 +70,7 @@ pub(crate) mod workspace_edits;
 use std::sync::Arc;
 
 use crate::{api::OpenSessionRequest, backend::Backend};
-pub(crate) use desktop::{launch_local, launch_prompt, launch_remote, run, run_desktop};
+pub(crate) use desktop::{launch_local, launch_prompt, launch_remote, run};
 
 pub(crate) struct Launch {
     pub(crate) backend: Arc<dyn Backend>,

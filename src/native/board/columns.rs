@@ -501,16 +501,10 @@ pub(super) fn composer_is_past(app: &App, columns: usize) -> bool {
 }
 
 /// The `+` at the right-hand end of the board, which opens the box there. It stands in a row
-/// as tall as a column's heading - `extra_height` is what the heading is padded with over a
-/// scene - so it is level with the middle of the headings beside it.
-pub(super) fn draw_new_column_plus(
-    ui: &mut Ui,
-    palette: &Palette,
-    actions: &mut Vec<BoardAction>,
-    extra_height: f32,
-) {
+/// as tall as a column's heading, so it is level with the middle of the headings beside it.
+pub(super) fn draw_new_column_plus(ui: &mut Ui, palette: &Palette, actions: &mut Vec<BoardAction>) {
     ui.horizontal(|ui| {
-        ui.set_min_height(ui.spacing().interact_size.y + extra_height);
+        ui.set_min_height(ui.spacing().interact_size.y);
         if plus_button(ui, palette)
             .on_hover_text("New column at the end - right click a heading to add one beside it")
             .clicked()

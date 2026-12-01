@@ -39,9 +39,6 @@ use crate::pass_keys::PassKeys;
 const KICKED_SUFFIX: &str = "kicked";
 
 const KEY_PREFIX: &str = "key:";
-/// What a browser's login was written with while the server had a page to log in to. Such a
-/// line may still be in the file of kicked ids, and names nobody who could come back.
-const OLD_BROWSER_PREFIX: &str = "browser:";
 
 /// A user of the server, by what it shows: the id of its pass key - see
 /// [`PassKeys::admitted_key_id`]. Never the key itself: an id names one and cannot be used in
@@ -290,7 +287,8 @@ fn kicked_path(secret_path: &Path) -> PathBuf {
     secret_path.with_file_name(format!("{name}.{KICKED_SUFFIX}"))
 }
 
-/// The ids in the kicked file, one per line; none when there is no file yet.
+/// The ids in the kicked file, one per line; none when there is no file yet. A line that names
+/// no pass key names nobody who could come in, and is skipped.
 fn read_kicked(path: &Path) -> Result<HashSet<UserId>> {
     let written = match fs::read_to_string(path) {
         Ok(written) => written,
@@ -301,7 +299,7 @@ fn read_kicked(path: &Path) -> Result<HashSet<UserId>> {
     };
     written
         .lines()
-        .filter(|line| !line.trim().is_empty() && !line.starts_with(OLD_BROWSER_PREFIX))
+        .filter(|line| line.starts_with(KEY_PREFIX))
         .map(|line| {
             line.parse()
                 .with_context(|| format!("{} holds a line that is no user id", path.display()))
@@ -408,12 +406,12 @@ mod tests {
     }
 
     #[test]
-    fn a_kicked_browser_login_an_older_moon_wrote_is_skipped() {
+    fn a_kicked_line_that_names_no_pass_key_is_skipped() {
         let secret = scratch("old-kicks");
         Users::kept_at(&secret).expect("expected users");
-        fs::write(kicked_path(&secret), "browser:old\nkey:one\n").expect("expected a file");
+        fs::write(kicked_path(&secret), "other:old\nkey:one\n").expect("expected a file");
 
-        let users = Users::kept_at(&secret).expect("expected the old file to be read");
+        let users = Users::kept_at(&secret).expect("expected the file to be read");
 
         assert!(users.is_kicked(&UserId("one".to_string())));
     }

@@ -13,8 +13,7 @@ use crate::native::{palette::CommandAction, panes::Pane, theme::ThemeMode};
 
 use super::{Fixture, app_for, press_key, settle, type_letter};
 
-/// File › Open in a window that is its machine's desktop, which has no dialog of the OS's to
-/// ask: the picker opens on the repo, what is typed narrows it to a folder, Enter goes in, an
+/// File › Open: the picker opens on the repo, what is typed narrows it to a folder, Enter goes in, an
 /// arrow and Enter pick a file there, and the file opens in a tab.
 #[test]
 fn a_file_is_picked_with_the_keyboard_and_opens_in_a_tab() {
@@ -25,7 +24,6 @@ fn a_file_is_picked_with_the_keyboard_and_opens_in_a_tab() {
     fixture.commit("Add the program");
 
     let mut app = app_for(&fixture.root, ThemeMode::Dark);
-    app.manages_the_session = true;
     let asked = Arc::new(AtomicBool::new(false));
     let asked_in_ui = Arc::clone(&asked);
     // The picker's rows while it is up, and the file in a tab once there is one.

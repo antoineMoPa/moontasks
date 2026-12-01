@@ -3396,22 +3396,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "moon_display"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "x11rb",
-]
-
-[[package]]
-name = "moon_launcher"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "x11rb",
-]
-
-[[package]]
 name = "moon_lsp"
 version = "0.1.0"
 dependencies = [
@@ -3456,8 +3440,6 @@ dependencies = [
  "minerve-gui",
  "miniz_oxide",
  "moon_core",
- "moon_display",
- "moon_launcher",
  "moon_lsp",
  "moon_toggle_switch",
  "muda",

@@ -129,16 +129,6 @@ fn protected_routes() -> Router<Served> {
         .route("/api/users/kick-all", post(users::kick_everyone))
         .route("/api/users/{id}/kick", post(users::kick))
         .route(
-            "/api/session/{session_id}/display/applications",
-            post(crate::display::start_application),
-        )
-        .route("/api/applications", get(crate::desktop_entries::listed))
-        .route(
-            "/api/display",
-            get(crate::display::shown).delete(crate::display::end),
-        )
-        .route("/api/display/socket", get(crate::display::socket))
-        .route(
             "/api/session/{session_id}/resolve/{hunk_id}/{comment_index}",
             get(resolve_comment),
         )
@@ -149,7 +139,7 @@ fn protected_routes() -> Router<Served> {
         .route("/api/session/open", post(open_session))
         .route("/api/session/place-file", post(folder_routes::place_file))
         // The disk outside any repo, for the window's own file picker. Behind the pass key
-        // like every route here, and no more than a logged-in window's shell tab shows it -
+        // like every route here, and no more than a remote window's shell tab shows it -
         // see `folder_routes`. It lists; reading and writing stay with the session routes.
         .route("/api/folder", get(folder_routes::list_folder))
         .route(
@@ -490,10 +480,10 @@ pub(crate) async fn run_server() -> Result<()> {
     crate::moontasks::hooks::start_hook_runner(state.core.clone());
     let users = Users::for_this_machine()?;
     let listener = bind().await?;
-    // Where a `moon launch`, a `moon agent tell` or a tagged `moon wire post` typed in one of
+    // Where a `moon agent tell` or a tagged `moon wire post` typed in one of
     // this server's shells reaches it, kept until the server ends. Not fatal: the server
     // works, those commands just cannot reach this one.
-    let _shell_asks = crate::instances::server::ServerAsks::listen(Arc::new(state.clone()))
+    let _shell_asks = crate::instances::server::ServerAsks::listen()
         .inspect(|asks| asks.shells_held_by(state.core.clone()))
         .inspect_err(|error| {
             eprintln!("[moon] the `moon` typed in a shell cannot reach this server: {error}")

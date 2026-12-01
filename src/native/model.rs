@@ -204,9 +204,6 @@ pub(crate) struct Model {
     /// The server's `settings.json`, as it was read when the window opened and changed since
     /// by this window. `None` until the server has answered - see `App::load_settings`.
     pub(crate) settings: Option<crate::settings::Settings>,
-    /// The applications the server has installed, as it last answered. `None` until it has
-    /// - see `App::list_installed_applications`.
-    pub(crate) installed_applications: Option<crate::api::applications::InstalledApplications>,
     /// What each review's commit pane is holding: the message being written, and the last
     /// run. Keyed by review rather than by pane, so closing the tab keeps the message.
     pub(crate) commit_panes: HashMap<String, crate::native::commit_pane::CommitPane>,
@@ -222,14 +219,6 @@ pub(crate) struct Model {
     /// tab's text is still on its way - see [`crate::native::work_log`]. The tab is opened
     /// by the answer to a call that makes the file, which has no editor to put it in yet.
     pub(crate) work_log_entries_waiting: HashMap<PaneId, crate::native::work_log::NewEntry>,
-    /// The server's desktop, as far as this window has heard: started by it, or found
-    /// running when it last asked, which it does on its clock - see
-    /// [`crate::native::display_pane`].
-    pub(crate) server_display: Option<crate::api::display::DisplayView>,
-    /// Whether the desktop's pane is to be opened or brought forward: an application was
-    /// started on it, or it was found running. Done once the workspace has been drawn, which
-    /// an answer from the server arrives in the middle of.
-    pub(crate) display_wants_showing: bool,
     /// The extensions open in tabs, keyed by the pane each one draws.
     pub(crate) extension_panes: HashMap<PaneId, crate::native::extension_pane::ExtensionPane>,
     /// Minerve's own view of each Minerve shell a tab shows, by terminal id - see

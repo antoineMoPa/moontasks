@@ -60,20 +60,13 @@ impl App {
 
 impl App {
     /// Take what belongs to the window rather than to the project `left` is on: the
-    /// menu bar, the socket `moon open` reaches it on, the theme, the settings, and - where
-    /// there is one - the session it manages, so what the window is stays the same window.
+    /// menu bar, the socket `moon open` reaches it on, the theme, and the settings,
+    /// so what the window is stays the same window.
     pub(super) fn take_window_from(&mut self, left: &mut App) {
         self.set_theme(left.model.theme);
         self.model.settings = left.model.settings.take();
-        self.model.installed_applications = left.model.installed_applications.take();
         self.model.messages = std::mem::take(&mut left.model.messages);
         self.asks_language_servers = left.asks_language_servers;
-        // A window that is the session's window manager goes on being it across a switch.
-        self.manages_the_session = left.manages_the_session;
-        #[cfg(target_os = "linux")]
-        {
-            self.applications = std::mem::take(&mut left.applications);
-        }
         // Installing either twice would stack a second copy on the context.
         self.loaders_installed = left.loaders_installed;
         self.fonts_installed = left.fonts_installed;

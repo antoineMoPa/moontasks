@@ -175,9 +175,6 @@ pub(crate) struct App {
     /// Set whenever the palette has to be pushed into the context it is drawing into, which
     /// is the first frame and every theme switch.
     needs_style: bool,
-    /// Whether the style was last applied for a window painted over a background scene, so a
-    /// scene picked or taken away restyles the window.
-    styled_over_a_scene: bool,
     /// Frames still to repeat the window-theme command over - see
     /// [`theme::apply_window_theme`] for why once is not enough.
     window_theme_frames: u8,
@@ -227,16 +224,6 @@ pub(crate) struct App {
     pub(crate) window_is_in_front: bool,
     /// The native webviews laid over webview panes - see [`crate::native::webview_pane`].
     pub(crate) webviews: crate::native::webview_pane::Webviews,
-    /// The displays of the server this window is watching - see
-    /// [`crate::native::display_pane`].
-    pub(crate) displays: crate::native::display_pane::Displays,
-    /// The windows of other programs laid over application panes, and the X11 session they are
-    /// managed in - see [`crate::native::application_pane`].
-    #[cfg(target_os = "linux")]
-    pub(crate) applications: crate::native::application_pane::Applications,
-    /// Whether this window is the window manager of the session it runs in - what
-    /// `moon desktop` opens. A window inside somebody else's desktop manages nothing.
-    pub(crate) manages_the_session: bool,
 }
 
 struct CachedDiff {
@@ -340,8 +327,6 @@ impl App {
                 file_editors: HashMap::new(),
                 file_tree: Default::default(),
                 work_log_entries_waiting: HashMap::new(),
-                server_display: None,
-                display_wants_showing: false,
                 extension_panes: HashMap::new(),
                 minerve_views: Default::default(),
                 markdown_cache: Default::default(),
@@ -360,7 +345,6 @@ impl App {
                 // and the review says this machine still has it - see `App::load_settings`.
                 restored_agent: None,
                 settings: None,
-                installed_applications: None,
             },
             tasks,
             terminals: HashMap::new(),
@@ -412,7 +396,6 @@ impl App {
             asks_language_servers: false,
             keymap: Keymap::default(),
             needs_style: true,
-            styled_over_a_scene: false,
             window_theme_frames: WINDOW_THEME_FRAMES,
             loaders_installed: false,
             fonts_installed: false,
@@ -432,14 +415,9 @@ impl App {
             places_of_asked_files: Arc::new(Mutex::new(HashMap::new())),
             window_is_in_front: false,
             webviews: Default::default(),
-            displays: Default::default(),
-            #[cfg(target_os = "linux")]
-            applications: Default::default(),
-            manages_the_session: false,
         };
 
         app.load_settings();
-        app.list_installed_applications();
         if let Some(open) = launch.open {
             app.open_review(open);
         }
@@ -463,11 +441,7 @@ impl App {
     }
 
     pub(crate) fn palette_of(&self) -> Palette {
-        let palette = Palette::of_workspace(self.model.theme, self.model.workspace_color);
-        match self.background_of_this_project() {
-            Some(_) => palette.seen_through(),
-            None => palette,
-        }
+        Palette::of_workspace(self.model.theme, self.model.workspace_color)
     }
 
     pub(crate) fn set_theme(&mut self, theme: ThemeMode) {
@@ -593,21 +567,15 @@ impl eframe::App for App {
         self.draw(ui);
         // The hooks of this window's boards start their runs here while it is the one in use.
         crate::moontasks::hooks::note_window_focus(ui.ctx().input(|input| input.focused));
-        // After the draw, which the pane arrangement is lent out to.
-        self.settle_displays(ui.ctx());
         // Here rather than in `draw`: a webview is a child of the window, whose handle only
         // this is handed, and the ui tests draw without one.
         #[cfg(target_os = "macos")]
         self.place_webviews(frame, ui.ctx());
-        // The same, for the windows of other programs: they are children of this window, and
-        // X is told where they go once the panes they belong to have been drawn.
-        #[cfg(target_os = "linux")]
-        self.place_application_windows(frame, ui.ctx());
         // A double click on a tab strip zooms the window, which is asked of the window itself:
         // here too for its handle.
         #[cfg(target_os = "macos")]
         self.window_drag.zoom_window_if_asked(frame);
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        #[cfg(not(target_os = "macos"))]
         let _ = frame;
     }
 

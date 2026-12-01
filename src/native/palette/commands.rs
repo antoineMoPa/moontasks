@@ -44,62 +44,6 @@ const SPLIT_COMMANDS: &[(DropSide, &str, &str)] = &[
     ),
 ];
 
-/// The applications of `moon › Applications`, each as a command, wherever there is a screen
-/// to start one on that this window can show: the desktop of a server on another machine,
-/// or this window's own when it is its machine's desktop. A window among others on a
-/// machine's own screen has neither - the machine has its own way to start a program.
-fn application_commands(app: &App) -> Vec<Command> {
-    let on_the_server = !app.backend().reads_this_machine();
-    if !on_the_server && !app.manages_the_session {
-        return Vec::new();
-    }
-    // Flat, the person's own first: what is typed finds one by its name, which a menu's
-    // submenus are for when there is nothing to type.
-    let offered = app.applications_offered();
-    let own = offered.own.iter().map(|own| (&own.name, &own.command));
-    let installed = offered
-        .installed_listed()
-        .iter()
-        .map(|installed| (&installed.name, &installed.command));
-    let mut commands: Vec<Command> = own
-        .chain(installed)
-        .map(|(name, command)| Command {
-            title: name.clone(),
-            description: match on_the_server {
-                true => format!("Start {name} on the server's desktop"),
-                false => format!("Start {name}"),
-            },
-            action: CommandAction::StartApplication(command.clone()),
-            shortcut: None,
-        })
-        .collect();
-    if on_the_server {
-        commands.push(Command {
-            title: "desktop".to_string(),
-            description: "Bring the server's desktop forward: the applications running on it"
-                .to_string(),
-            action: CommandAction::OpenPane(OpenPaneRequest::Display),
-            shortcut: None,
-        });
-        // Only while this window shows the desktop: its pane gives all its room to the
-        // desktop, so this is where it is ended from.
-        if app
-            .model
-            .layout
-            .find_pane(|pane| pane.kind() == PaneKind::Display)
-            .is_some()
-        {
-            commands.push(Command {
-                title: "end desktop".to_string(),
-                description: "Stop every application on the server's desktop".to_string(),
-                action: CommandAction::EndDisplay,
-                shortcut: None,
-            });
-        }
-    }
-    commands
-}
-
 pub(crate) fn commands_for(app: &App) -> Vec<Command> {
     let mut commands = Vec::new();
     let root = app.model.root_session_id.clone();
@@ -150,7 +94,6 @@ pub(crate) fn commands_for(app: &App) -> Vec<Command> {
         action: CommandAction::OpenWire,
         shortcut: None,
     });
-    commands.extend(application_commands(app));
     commands.push(Command {
         title: "generate pass key".to_string(),
         description: "Copy a new key to this window's server, for a window on another machine"

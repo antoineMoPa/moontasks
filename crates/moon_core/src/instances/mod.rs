@@ -19,11 +19,9 @@
 //! board is started in, and the one holding the shell of the agent told or looked at - and
 //! are answered with what came of it rather than with a promise: see [`window::AgentAsks`].
 //!
-//! `moon launch <command>` reaches the moon whose shell it was typed in.
-//!
 //! The moon those reach may be a `moon serve`: it is no window and is written down as none,
-//! and listens on a socket named the same way for what is asked about its agents and for a
-//! program to start - see [`server`].
+//! and listens on a socket named the same way for what is asked about its agents - see
+//! [`server`].
 
 pub mod server;
 
@@ -51,23 +49,6 @@ pub const WINDOW_ENV: &str = "MOON_INSTANCE";
 /// window is tried. It is a local socket and the answer is written the moment the ask is
 /// read, so this is only ever hit by a window that is not really there any more.
 pub const ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// How long a moon is given to say how the start of a program went, which it only says once
-/// it knows: a desktop may have to be started for the program first, and the program is then
-/// given a second and a half to open a window or fail - see `crate::display::started`.
-const LAUNCH_ANSWER_TIMEOUT: Duration = Duration::from_secs(15);
-
-/// What a moon does with a program a shell asked it to start: `moon launch`.
-///
-/// Answered on the thread the socket is read on, with how the start went, as what is asked
-/// about an agent is - see [`window::AgentAsks`]: whoever asked is a command waiting to say
-/// so.
-pub trait StartsApplications: Send + Sync {
-    /// Start a line of shell for its windows, run in `folder`, and answer once the start is
-    /// known to have gone one way or the other: with where its windows open, in the words the
-    /// shell that asked prints, or with what the program said when it ended in failure.
-    fn start(&self, command: &str, folder: &Path) -> Result<String>;
-}
 
 /// One running window: what it is open on, and where to reach it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,14 +113,6 @@ pub enum Ask {
     Tell { terminal_id: String, line: String },
     /// Say what one of this window's shells is showing: `moon agent view`.
     Shown { terminal_id: String, wanted: Shown },
-    /// Start a program for its windows: `moon launch`. Asked of the moon whose shell it was
-    /// typed in, which a `moon serve` can be - see [`launch`].
-    Launch {
-        /// A line of shell.
-        command: String,
-        /// The folder the shell that asked is in, which is where the program is run.
-        folder: String,
-    },
 }
 
 /// What the window answers.
@@ -166,9 +139,6 @@ pub enum Answer {
     Told,
     /// What the shell is showing, one line per row.
     Shown { text: String },
-    /// The program is started: a window of it has opened, or it has not ended in failure in
-    /// the time its start is given. `on` is where its windows open, for the shell to print.
-    Launched { on: String },
 }
 
 impl Instance {
@@ -300,13 +270,6 @@ pub fn answered(came_of_it: Result<Answer>) -> Answer {
     came_of_it.unwrap_or_else(|error| Answer::Refused {
         reason: format!("{error:#}"),
     })
-}
-
-/// Start the program a `moon launch` asked for, and answer with how its start went: one that
-/// failed is refused in the words of whatever failed, the program's own among them.
-pub fn launched(applications: &dyn StartsApplications, command: &str, folder: &str) -> Answer {
-    let started = applications.start(command, Path::new(folder));
-    answered(started.map(|on| Answer::Launched { on }))
 }
 
 /// Write down that this process's window is open on this project, replacing what it said
@@ -597,43 +560,6 @@ pub fn shown(moon: u32, terminal_id: &str, wanted: Shown) -> Result<String> {
     match ask_about_an_agent(moon, &ask)? {
         Answer::Shown { text } => Ok(text),
         other => bail!("the moon answered a look at a shell with {other:?}"),
-    }
-}
-
-/// Have the moon this shell was started by start a program for its windows, run in `folder`,
-/// and wait to hear how the start went: on the desktop of a `moon serve`, or on the screen a
-/// `moon desktop` is the session of. Answers with where the program's windows open.
-///
-/// Only that moon is asked. The program is started where the shell is, and its windows are
-/// shown by the moon the shell is a tab of - no other moon on the machine is either.
-pub fn launch(command: &str, folder: &Path) -> Result<String> {
-    let Some(moon) = shell_window() else {
-        bail!(
-            "this shell was not started by a moon, so there is no moon to start a program in: \
-             `moon launch` is typed in a shell tab of `moon serve` or of `moon desktop`"
-        );
-    };
-    launch_in(moon, command, folder)
-}
-
-/// The same, of the moon running as this process. Its refusal is the whole of what there is
-/// to say: how the program failed as it started, or why this moon starts none.
-pub fn launch_in(moon: u32, command: &str, folder: &Path) -> Result<String> {
-    let ask = Ask::Launch {
-        command: command.to_string(),
-        folder: folder.display().to_string(),
-    };
-    let answer = ask_process(moon, &ask, LAUNCH_ANSWER_TIMEOUT).with_context(|| {
-        format!(
-            "the moon this shell was started by (process {moon}) did not answer - it has \
-             ended, or it was started by an older moon, which does not know what was asked \
-             and has to be restarted"
-        )
-    })?;
-    match answer {
-        Answer::Launched { on } => Ok(on),
-        Answer::Refused { reason } => bail!("{reason}"),
-        other => bail!("the moon answered a launch with {other:?}"),
     }
 }
 

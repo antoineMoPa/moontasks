@@ -78,8 +78,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui) {
             draw_day_end(app, ui);
             ui.add_space(16.0);
             draw_workspace_color(app, ui, &palette);
-            ui.add_space(16.0);
-            draw_board_background(app, ui, &palette);
         });
 }
 
@@ -354,47 +352,6 @@ fn draw_workspace_color(app: &mut App, ui: &mut Ui, palette: &Palette) {
 
     if let Some(color) = picked {
         app.set_workspace_color(color);
-    }
-}
-
-/// The scene this project's board is painted over, or none.
-///
-/// Like the workspace color above it, this writes nothing to the repo: it is the person's
-/// own way of telling projects apart, kept in the server's `~/.moontasks/settings.json`
-/// against the project's path. How a scene is laid out and how see-through the cards over it
-/// are is the scene's own - see [`crate::native::background`].
-fn draw_board_background(app: &mut App, ui: &mut Ui, palette: &Palette) {
-    use crate::native::background::Scene;
-
-    ui.label(RichText::new("board background").size(SMALL_SIZE).strong());
-    ui.add_space(4.0);
-    if app.model.settings.is_none() {
-        ui.label(
-            RichText::new("reading the settings…")
-                .size(SMALL_SIZE)
-                .color(palette.muted),
-        );
-        return;
-    }
-
-    let current = app.background_of_this_project();
-    let mut picked = None;
-    ui.horizontal_wrapped(|ui| {
-        if ui.selectable_label(current.is_none(), "none").clicked() {
-            picked = Some(None);
-        }
-        for scene in Scene::ALL {
-            if ui
-                .selectable_label(current == Some(scene), scene.label())
-                .clicked()
-            {
-                picked = Some(Some(scene));
-            }
-        }
-    });
-
-    if let Some(scene) = picked {
-        app.pick_background(scene);
     }
 }
 

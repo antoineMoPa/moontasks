@@ -1,5 +1,5 @@
-//! Server asks - the socket a `moon serve` answers its shells on: `moon launch`, and what is
-//! asked about the agents in the shells it holds - `moon agent start`, `tell` and `view`, and
+//! Server asks - the socket a `moon serve` answers its shells on, for what is asked about
+//! the agents in the shells it holds - `moon agent start`, `tell` and `view`, and
 //! `moon wire post @handle`.
 //!
 //! A `moon serve` is no window, and is written down as none: no shell is ever sent to it with
@@ -16,8 +16,8 @@ use std::{
 use anyhow::{Context, Result};
 
 use super::{
-    AgentAsks, Answer, Ask, StartsApplications, answered, launched, listen_on_own_socket,
-    not_a_line_of_the_wire, read_ask, remove_records, write_answer,
+    AgentAsks, Answer, Ask, answered, listen_on_own_socket, not_a_line_of_the_wire, read_ask,
+    remove_records, write_answer,
 };
 use crate::{
     api::{AgentKind, AppState, OpenSessionRequest},
@@ -35,9 +35,8 @@ pub struct ServerAsks {
 type HoldsTheShells = Arc<Mutex<Option<AppState>>>;
 
 impl ServerAsks {
-    /// Open the server's socket and start answering on it, with `applications` starting what
-    /// is asked for.
-    pub fn listen(applications: Arc<dyn StartsApplications>) -> Result<Self> {
+    /// Open the server's socket and start answering on it.
+    pub fn listen() -> Result<Self> {
         let listener = listen_on_own_socket()?;
         let asks = Self {
             shells: Arc::new(Mutex::new(None)),
@@ -47,12 +46,10 @@ impl ServerAsks {
             .name("moon-server-asks".to_string())
             .spawn(move || {
                 // One ask per connection, each answered before the next is read, as a
-                // window's are: a start is waited on for a second or two, and a shell asks
-                // only as fast as somebody types.
+                // window's are: a shell asks only as fast as somebody types.
                 for stream in listener.incoming().flatten() {
-                    // Taken out of the lock before the answer, which a start is waited on in.
                     let shells = shells.lock().expect("the shells lock").clone();
-                    if let Err(error) = answer(stream, applications.as_ref(), shells.as_ref()) {
+                    if let Err(error) = answer(stream, shells.as_ref()) {
                         eprintln!("[moon] could not answer a `moon` ask: {error}");
                     }
                 }
@@ -82,22 +79,18 @@ const ASKED_WITHIN: std::time::Duration = std::time::Duration::from_secs(2);
 const HAS_NO_WINDOW: &str = "this moon is a `moon serve`, which has no window to do that in";
 
 /// Read one ask off a connection and answer it.
-fn answer(
-    stream: UnixStream,
-    applications: &dyn StartsApplications,
-    shells: Option<&AppState>,
-) -> Result<()> {
+fn answer(stream: UnixStream, shells: Option<&AppState>) -> Result<()> {
     // A connection that asks nothing is hung up on: this thread answers one ask at a time.
     stream.set_read_timeout(Some(ASKED_WITHIN))?;
     let ask = read_ask(&stream)?;
-    write_answer(&stream, &answer_to(ask, applications, shells))
+    write_answer(&stream, &answer_to(ask, shells))
 }
 
 /// Answer one ask. What is asked about an agent is answered here and now, as a window
 /// answers it - see [`AgentAsks`] - and so is a direct message of the wire, which a window
 /// leaves for its next frame: a server draws none, and has no Messages to write the line in.
 /// Everything that opens something is a window's to do, and is refused.
-fn answer_to(ask: Ask, applications: &dyn StartsApplications, shells: Option<&AppState>) -> Answer {
+fn answer_to(ask: Ask, shells: Option<&AppState>) -> Answer {
     let about_agents = |ask: &dyn Fn(&dyn AgentAsks) -> Result<Answer>| match shells {
         Some(state) => {
             crate::api::mark_activity(&state.last_activity);
@@ -108,7 +101,6 @@ fn answer_to(ask: Ask, applications: &dyn StartsApplications, shells: Option<&Ap
         },
     };
     match ask {
-        Ask::Launch { command, folder } => launched(applications, &command, &folder),
         Ask::StartAgent {
             repo_path,
             task_id,

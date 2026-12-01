@@ -419,7 +419,6 @@ pub(super) async fn list_agent_sessions(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<crate::agent_sessions::AgentSessionView>>, AppError> {
     mark_activity(&state);
-    // The sessions are the ones the person's own agents keep, in the person's own home.
     let sessions =
         core_session_work(state, session_id, crate::agent_sessions::list_for_session).await?;
     Ok(Json(sessions))

@@ -3,7 +3,6 @@
 mod args;
 mod command;
 mod frame;
-mod launch;
 mod open;
 // The commands that need no window are moon_core's - see `moon_core::cli`.
 pub(crate) use moon_core::cli::{agent, mcp, tasks, wire};

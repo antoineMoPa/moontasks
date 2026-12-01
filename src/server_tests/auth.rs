@@ -13,7 +13,7 @@ use reqwest::{
 use super::serve;
 use crate::pass_keys::of_this_test_run;
 
-/// A client with no key, which follows no redirects so a login's answer can be read as it is.
+/// A client with no key, which follows no redirects.
 fn bare_client() -> Client {
     Client::builder()
         .timeout(Duration::from_secs(20))

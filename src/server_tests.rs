@@ -402,8 +402,7 @@ fn an_unknown_session_is_refused_rather_than_panicking() {
     );
 }
 
-/// A commit made from a remote window needs no account: it is made as the user the server
-/// runs as, the way one made in that machine's own window is.
+/// A commit made from a remote window is made as the user the server runs as, the way one made in that machine's own window is.
 #[test]
 fn a_commit_from_a_remote_window_is_made_as_the_servers_own_user() {
     let served = serve("remote-commit");

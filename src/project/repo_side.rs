@@ -109,8 +109,7 @@ pub(crate) fn write_project(repo_path: &Path, commands: &ProjectConfig) -> Resul
     Ok(())
 }
 
-/// The commands of the repo one review is open on. Both frontends ask through this, so the
-/// window and the browser read the same file.
+/// The commands of the repo one review is open on.
 pub(crate) fn session_commands(state: &AppState, session_id: &str) -> Result<ProjectConfig> {
     let repo_path = repo_of(state, session_id)?;
     Ok(read_project(&repo_path))

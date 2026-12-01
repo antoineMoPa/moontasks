@@ -25,6 +25,9 @@
     <main id="main">
       <section class="intro" aria-label="About moontasks">
         <p>moontasks is the best agent multiplexer for agentic coding. It runs several coding agents at once, each attached to a task on a sprint board, and shows you which ones need you.</p>
+        <figure>
+          <a href="assets/moontasks-hero.jpg"><img src="assets/moontasks-hero.jpg" alt="A task board beside a task's shell and the agent working on it" width="1280" height="720"></a>
+        </figure>
       </section>
 
       <section id="about">
@@ -48,8 +51,8 @@
       <section id="remote">
         <h2>Use remotely</h2>
         <p>While it runs natively, moontasks uses a client/server model letting you work remotely, from a window on another machine.</p>
-        <p>Run <code>moon serve</code> in a repo on your server and open the link it prints.</p>
-        <p>The server listens on localhost only.</p>
+        <p>Run <code>moon serve</code> in a repo on your server, and <code>moon generate-pass-key</code> for a pass key. From your machine, <code>moon review --remote &lt;host&gt; --pass-key &lt;key&gt; --repo &lt;path&gt;</code> opens a window on it.</p>
+        <p>The server listens on localhost only: reach it through an SSH tunnel.</p>
       </section>
 
       <section id="foundation">

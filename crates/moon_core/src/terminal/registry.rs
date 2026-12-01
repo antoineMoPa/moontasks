@@ -92,7 +92,7 @@ impl TerminalRegistry {
         self.get(terminal_id)?.owner.clone()
     }
 
-    /// Workspace activity is personal; task-owned terminals are deliberately shared.
+    /// Workspace activity is its pass key's; task-owned terminals are deliberately shared.
     pub fn activity_visible_to(&self, terminal_id: &str, workspace_owner: Option<&str>) -> bool {
         let Some(session) = self.get(terminal_id) else {
             return false;
@@ -119,7 +119,7 @@ impl TerminalRegistry {
 
     /// Attach the native window to a shell: everything it has printed so far, then
     /// everything it prints from here on, delivered to whichever thread owns the
-    /// terminal emulator. Web tabs attach to the same shell over a websocket.
+    /// terminal emulator. A remote window attaches to the same shell over a websocket.
     pub fn attach(
         &self,
         terminal_id: &str,

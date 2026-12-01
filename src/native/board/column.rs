@@ -125,28 +125,8 @@ pub(super) fn draw_column(
         UiLayout::top_down(Align::Min),
         |ui| {
             ui.set_width(COLUMN_WIDTH);
-            // Over a background scene the heading is a pill like the strip's tabs - the same
-            // fill, the same corners, padded the same - so its text has a ground to be read on.
             let count = cards::column_size(&app.model.board.tasks, &status);
-            match crate::native::background::heading_backing(app, palette) {
-                Some(fill) => {
-                    egui::Frame::new()
-                        .fill(fill)
-                        .corner_radius(CornerRadius::same(4))
-                        .inner_margin(egui::Margin::symmetric(
-                            crate::native::background::HEADING_PADDING.0,
-                            crate::native::background::HEADING_PADDING.1,
-                        ))
-                        .show(ui, |ui| {
-                            ui.set_width(
-                                COLUMN_WIDTH
-                                    - 2.0 * f32::from(crate::native::background::HEADING_PADDING.0),
-                            );
-                            columns::draw_heading(app, ui, column, count, palette, actions);
-                        });
-                }
-                None => columns::draw_heading(app, ui, column, count, palette, actions),
-            }
+            columns::draw_heading(app, ui, column, count, palette, actions);
             ui.add_space(3.0);
 
             // Which end of this column the card being written on the new-task pane will join,

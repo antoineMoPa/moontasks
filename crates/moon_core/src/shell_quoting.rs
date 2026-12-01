@@ -1,5 +1,5 @@
 //! Shell quoting - writes a string so that a shell reads it back as itself: a command printed
-//! by a script, a path in a line of shell, each argument of a program `moon launch` starts.
+//! by a script, a path in a line of shell.
 
 /// A string a shell reads back as itself: single quotes hold every character literally, and
 /// the one they cannot hold is closed, escaped, and reopened.

@@ -14,7 +14,7 @@ use super::{
         review_open_request,
     },
     frame::frame_named,
-    launch, mcp, open, tasks, wire,
+    mcp, open, tasks, wire,
 };
 use crate::{
     api::{DiffTarget, OpenSessionRequest},
@@ -62,14 +62,6 @@ pub(super) enum MoonCommand {
     OpenShell {
         path: String,
     },
-    /// `moon launch <command>`: a program with windows, started in the moon whose shell this
-    /// was typed in - see [`super::launch`].
-    Launch {
-        /// A line of shell: the words of the command, each quoted to be read back as it was.
-        command: String,
-    },
-    /// What `launch` takes, printed and nothing started.
-    LaunchHelp,
     /// Which windows are open, and what they are open on.
     ListWindows,
     /// moon's license, and the licenses and notices of everything it is built from.
@@ -86,13 +78,6 @@ pub(super) enum MoonCommand {
     /// The board of this repo served to an agent as an MCP server, and the help for setting
     /// it up - see [`super::mcp`].
     Mcp(mcp::McpCommand),
-    /// The window as the desktop of the X11 session it was started in: full screen, and the
-    /// window manager of every program started from it - see
-    /// [`crate::native::application_pane`]. This is what the session file of `os/` runs.
-    Desktop {
-        /// The folder the window opens on, which is the home directory unless one is named.
-        path: Option<String>,
-    },
 }
 
 pub(crate) fn run() -> Result<()> {
@@ -138,17 +123,11 @@ pub(crate) fn run() -> Result<()> {
         }
         MoonCommand::ListWindows => open::list_windows(),
         MoonCommand::OpenShell { path } => open_shell(&path),
-        MoonCommand::Launch { command } => launch::launch(&command),
-        MoonCommand::LaunchHelp => {
-            println!("{}", launch::help_text());
-            Ok(())
-        }
         MoonCommand::Licenses => print_licenses(),
         MoonCommand::Tasks(command) => tasks::run(command),
         MoonCommand::Wire(command) => wire::run(command),
         MoonCommand::Agent(command) => agent::run(command),
         MoonCommand::Mcp(command) => mcp::run(command),
-        MoonCommand::Desktop { path } => open_desktop(path.as_deref()),
         MoonCommand::Window { frame, args } => open_window(frame, args),
     }
 }
@@ -213,9 +192,6 @@ pub(super) fn parse_command(launched_on: Option<Frame>, args: Vec<String>) -> Re
         // `edit` and `open` are one thing said two ways: the tab it lands in is one that
         // edits the file, and both are words a hand reaches for.
         "open" | "edit" => open::parse_open(rest),
-        // Ahead of the help every other command answers: what follows `launch` is a program's
-        // own command line, and a `--help` in it is the program's to answer.
-        "launch" => launch::parse_launch(rest),
         // The wire answers for its own help, which is where its rules are written.
         "wire" => Ok(MoonCommand::Wire(wire::parse(&rest, asks_for_help)?)),
         // So do the agents, for theirs.
@@ -223,7 +199,6 @@ pub(super) fn parse_command(launched_on: Option<Frame>, args: Vec<String>) -> Re
         // And the MCP server, for its tools.
         "mcp" => Ok(MoonCommand::Mcp(mcp::parse(&rest, asks_for_help)?)),
         "list" | "serve" | "licenses" | "install-launchers" | "uninstall" | "generate-pass-key"
-        | "desktop"
             if asks_for_help =>
         {
             Ok(MoonCommand::Help)
@@ -233,13 +208,6 @@ pub(super) fn parse_command(launched_on: Option<Frame>, args: Vec<String>) -> Re
             false => bail!("`{PROGRAM} list` says which windows are open, so it takes nothing"),
         },
         "serve" => parse_serve(rest),
-        "desktop" => match rest.len() {
-            0 => Ok(MoonCommand::Desktop { path: None }),
-            1 => Ok(MoonCommand::Desktop {
-                path: Some(rest[0].clone()),
-            }),
-            _ => bail!("`{PROGRAM} desktop` takes one folder to open on, or none"),
-        },
         "licenses" => match rest.is_empty() {
             true => Ok(MoonCommand::Licenses),
             false => bail!("`{PROGRAM} licenses` takes nothing else"),
@@ -367,36 +335,6 @@ fn open_shell(path: &str) -> Result<()> {
         }
         None => open_repo(&folder, Frame::Shell),
     }
-}
-
-/// `moon desktop`: the window as the whole session.
-///
-/// It is the shell window - a session is started from shells - opened on the home directory
-/// unless a folder was named, full screen, and told to manage the session. Everything else a
-/// desktop needs, it already had: frames to put windows in, a palette to start things from,
-/// and the `applications` extension to say what there is to start.
-fn open_desktop(path: Option<&str>) -> Result<()> {
-    let folder = match path {
-        Some(path) => PathBuf::from(path),
-        None => dirs_home()?,
-    };
-    let repo_path = project_root(&folder).unwrap_or(folder);
-    let launch = crate::native::launch_local(
-        OpenSessionRequest {
-            repo_path: repo_path.display().to_string(),
-            diff_target: Some(DiffTarget::default()),
-            active_commit: None,
-        },
-        Frame::Shell,
-    )?;
-    crate::native::run_desktop(launch)
-}
-
-/// The home directory of whoever is logged in, which is where a desktop session opens.
-fn dirs_home() -> Result<PathBuf> {
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .ok_or_else(|| anyhow::anyhow!("there is no HOME to open the desktop on"))
 }
 
 /// The window opened on nothing, asking which repo to open.
@@ -586,10 +524,8 @@ Usage:
   {PROGRAM} edit <path>[:<line>]      Open a file for edition
   {PROGRAM} edit <folder>             pick a file of a folder to open
   {PROGRAM} open <path>[:<line>]      same as `{PROGRAM} edit`
-  {PROGRAM} launch <command>          start a program with windows, from a moon's shell
   {PROGRAM} list                      show open windows
   {PROGRAM} serve [--logs]
-  {PROGRAM} desktop [<folder>]        start as x11 desktop env
   {PROGRAM} install-launchers         add mac os launchers
   {PROGRAM} uninstall                 remove installed moon and its launchers
   {PROGRAM} generate-pass-key

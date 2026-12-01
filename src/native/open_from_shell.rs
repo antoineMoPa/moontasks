@@ -76,13 +76,6 @@ impl App {
                 asks.agents_answered_by(Arc::new(crate::native::agent_asks::WindowAgents {
                     backend: Arc::clone(self.backend()),
                 }));
-                // A window that is its machine's session starts what `moon launch` asks for,
-                // on the screen it is on. Any other window starts no programs and says so.
-                // Compiled wherever `started` is: on Linux, and with the tests.
-                #[cfg(any(target_os = "linux", test))]
-                if self.manages_the_session {
-                    asks.applications_started_by(Arc::new(crate::display::started::OnThisScreen));
-                }
                 self.shell_asks = Some(asks);
             }
             // Not fatal: the window works, `moon open` just cannot reach this one.

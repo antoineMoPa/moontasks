@@ -342,7 +342,8 @@ fn the_coordination_file_is_conditional_on_changing_code() {
         crate::moontasks::coordination_brief(".moontasks/messageboard.txt"),
         "If you will change code, read .moontasks/messageboard.txt first, then post the areas you \
          will touch: `moon wire post \"<one line>\"`. Start it with @handle to message one agent \
-         instead. Work that changes no repo file needs neither.\n"
+         instead. Work that changes no repo file needs neither. Don't overshare info if no other \
+         work clashes with yours.\n"
     );
 }
 

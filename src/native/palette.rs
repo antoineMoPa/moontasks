@@ -161,11 +161,6 @@ pub(crate) enum CommandAction {
     OpenWorkLog,
     /// Open what the board's agents have posted to each other - see [`crate::native::wire`].
     OpenWire,
-    /// Start an application with windows, by the line of shell that starts it - see
-    /// [`crate::native::display_pane`].
-    StartApplication(String),
-    /// Stop every application on the server's desktop, which ends it.
-    EndDisplay,
     /// A new pass key to this window's server, on the clipboard - see
     /// `crate::native::pass_key`.
     GeneratePassKey,

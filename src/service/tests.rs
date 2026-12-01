@@ -355,7 +355,7 @@ fn a_folder_that_is_no_repo_opens_with_an_empty_review() {
 
 #[test]
 fn pass_keys_keep_review_state_and_workspace_shells_separate() {
-    let repo = served_repo("profiles");
+    let repo = served_repo("pass-keys");
     let open = |namespace: &str| {
         open_session_for_key(
             &repo.state,
@@ -376,7 +376,7 @@ fn pass_keys_keep_review_state_and_workspace_shells_separate() {
     crate::api::with_session(&repo.state, &alice, |session| {
         session
             .comments
-            .insert("hunk".into(), "Alice's review".into());
+            .insert("hunk".into(), "the first key's review".into());
         Ok(())
     })
     .unwrap();

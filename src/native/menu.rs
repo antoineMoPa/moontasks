@@ -1,18 +1,12 @@
 //! Application menu - builds the app's menus and reports which item was picked.
 //!
 //! On macOS the menu bar belongs to the system, not to the window, so it is built with the
-//! platform API. A window that is its machine's desktop, `moon desktop`, has no system to have
-//! a bar, so it draws the same menus along its top itself - see [`bar`]. Everywhere
-//! else there is no system-wide bar to put these in, and the same actions are reached from
-//! the command palette - which is also where macOS users can find them, so nothing lives
-//! only in the menu.
-
-#[cfg(any(target_os = "linux", test))]
-mod applications;
-#[cfg(any(target_os = "linux", test))]
-pub(crate) mod bar;
+//! platform API. Everywhere else there is no system-wide bar to put these in, and the same
+//! actions are reached from the command palette - which is also where macOS users can find
+//! them, so nothing lives only in the menu.
 
 /// Something the menu asked for.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "no menu to ask"))]
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum MenuAction {
     ToggleTheme,
@@ -41,14 +35,6 @@ pub(crate) enum MenuAction {
     /// Open what the board's agents have posted to each other - the palette's `wire` command,
     /// as a menu item.
     OpenWire,
-    /// Start an application - an item of `moon › Applications`, by its place in the lists
-    /// the menu was drawn from.
-    #[cfg(any(target_os = "linux", test))]
-    StartApplication(crate::native::applications_offered::ApplicationPlace),
-    /// Ask the server again which applications it has installed - the bar's `moon` menu,
-    /// being opened.
-    #[cfg(any(target_os = "linux", test))]
-    ListApplications,
     /// A new pass key to this window's server, on the clipboard - the palette's
     /// `generate pass key` command, as a menu item.
     GeneratePassKey,

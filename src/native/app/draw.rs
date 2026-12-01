@@ -277,15 +277,6 @@ impl App {
                 }
                 MenuAction::OpenWorkLog => CommandAction::OpenWorkLog,
                 MenuAction::OpenWire => CommandAction::OpenWire,
-                #[cfg(any(target_os = "linux", test))]
-                MenuAction::StartApplication(place) => CommandAction::StartApplication(
-                    self.applications_offered().command_at(place).to_owned(),
-                ),
-                #[cfg(any(target_os = "linux", test))]
-                MenuAction::ListApplications => {
-                    self.list_installed_applications();
-                    continue;
-                }
                 MenuAction::GeneratePassKey => CommandAction::GeneratePassKey,
                 MenuAction::OpenUsers => {
                     CommandAction::OpenPane(crate::native::panes::OpenPaneRequest::Extension {
@@ -323,18 +314,8 @@ impl App {
         // The palette belongs to whichever context is being drawn into, which is not
         // necessarily the one the app was built with. Image loaders go the same way: without
         // them on this context, every image diff draws as a load error.
-        let over_a_scene = self.background_of_this_project().is_some();
-        if over_a_scene != self.styled_over_a_scene {
-            self.styled_over_a_scene = over_a_scene;
-            self.needs_style = true;
-        }
         if self.needs_style {
-            theme::apply(
-                ctx,
-                self.model.theme,
-                self.model.workspace_color,
-                over_a_scene,
-            );
+            theme::apply(ctx, self.model.theme, self.model.workspace_color);
             self.needs_style = false;
         }
         if self.window_theme_frames > 0 {
@@ -364,10 +345,6 @@ impl App {
         self.model
             .tick_toasts(ctx.input(|input| input.stable_dt).min(0.25));
 
-        // A project's scene is the window's ground, painted before any panel so the strip of
-        // tabs and the bar at the foot show it too.
-        crate::native::background::paint_window(self, ui, self.palette_of().bg);
-
         // Before a project is open the workspace is its one empty frame, with the launch screen
         // drawn in it - see `empty_frame_ui` - so the tab strip and the status bar are where
         // they are once one is.
@@ -382,8 +359,7 @@ impl App {
             return;
         }
 
-        // The system's bar on macOS; `moon desktop` draws its own below, once the frame is laid
-        // out - see `draw_menu_bar`.
+        // The system's bar, on macOS.
         let picked = self
             .menu
             .as_ref()
@@ -433,8 +409,6 @@ impl App {
         }
         self.save_project();
         if std::mem::take(&mut self.model.adopt_shells_pending) {
-            // And the server's desktop, which outlives a window as its shells do.
-            self.show_display_if_running();
             self.adopt_existing_shells();
         }
         if std::mem::take(&mut self.model.open_shell_pending) {
@@ -450,18 +424,6 @@ impl App {
         self.remember_selected_agent();
         self.prune_diff_cache();
 
-        // A window that is its machine's desktop has no system to draw a bar for it either -
-        // see `moon desktop`.
-        #[cfg(target_os = "linux")]
-        if self.manages_the_session {
-            let picked = crate::native::menu::bar::draw(
-                ui,
-                &self.palette_of(),
-                &self.model.project,
-                self.applications_offered(),
-            );
-            self.apply_menu_actions(picked);
-        }
         // Before the workspace, so the strip is taken off the bottom of the window and the
         // frames are laid out in what is left rather than under it.
         self.draw_status_bar(ui);

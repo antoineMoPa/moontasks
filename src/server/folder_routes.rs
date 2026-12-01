@@ -21,7 +21,7 @@ use super::{mark_activity, run_off_the_async_workers};
 /// `GET /api/folder?path=`: the names in one folder, and which of them are folders.
 ///
 /// Any folder the account the shells run as can read, not only the ones under a repo: a
-/// picker is for getting to a file wherever it is. That shows a logged-in window nothing its
+/// picker is for getting to a file wherever it is. That shows a remote window nothing its
 /// shell tab does not - `ls` there lists the same folders - and it is all this route does:
 /// names and kinds, no sizes, no dates, no contents.
 pub(super) async fn list_folder(

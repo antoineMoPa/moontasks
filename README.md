@@ -75,7 +75,6 @@ moon review             # review local changes
 moon shell              # a shell in the folder
 moon edit src/main.rs   # open a file for edition
 moon edit src/          # pick a file of a folder to open
-moon launch chromium    # in a shell of `moon serve` or `moon desktop`: start a program with windows
 ```
 
 `moon edit --wait` returns only once the file's tab is closed, so git can write its commit

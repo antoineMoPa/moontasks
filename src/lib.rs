@@ -18,8 +18,6 @@ pub(crate) use moon_core::{
 mod api;
 mod backend;
 mod cli;
-mod desktop_entries;
-mod display;
 mod extensions;
 mod instances;
 mod lsp;

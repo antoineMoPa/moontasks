@@ -5,7 +5,7 @@ edition = "2024"
 description = "A shell drawn live in ratatui: Ghostty's VT engine, its grid copied into the frame, keys and the mouse sent back"
 license = "MIT"
 
-# Used by moon_tui and moon_mux. Nothing in it is moon's: whatever leads into a shell - a PTY,
+# Used by moon_mux. Nothing in it is moon's: whatever leads into a shell - a PTY,
 # a socket - implements `ShellLink`.
 [workspace]
 

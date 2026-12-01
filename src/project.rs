@@ -55,6 +55,7 @@ impl ProjectCommand {
     }
 
     /// The label as a menu item reads it, capitalised.
+    #[cfg(target_os = "macos")]
     pub(crate) fn menu_label(self) -> String {
         let mut label = self.label().to_string();
         label[..1].make_ascii_uppercase();
@@ -253,8 +254,7 @@ impl ProjectConfig {
     }
 
     /// What the configuration pane is holding, as a file to write. This is the one place a
-    /// target whose name box is blank is dropped - so a file written by the native pane and
-    /// one written through the web say the same thing about a target nobody named.
+    /// target whose name box is blank is dropped.
     pub(crate) fn typed(targets: Vec<BuildTarget>, indent: egui_moon_editor::Indent) -> Self {
         Self {
             targets: targets

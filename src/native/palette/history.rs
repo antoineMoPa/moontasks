@@ -190,6 +190,13 @@ enum Reach {
 }
 
 impl App {
+    /// Open the command palette.
+    pub(crate) fn show_palette(&mut self) {
+        let in_front = self.review_in_front();
+        self.model.palette.show_commands(in_front);
+        self.load_palette_history();
+    }
+
     /// Read the project's history, and the board's cards that say how its quick tasks are
     /// doing, for the palette being opened. What was read last stays up until they come.
     pub(crate) fn load_palette_history(&mut self) {
