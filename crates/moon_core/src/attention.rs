@@ -22,11 +22,8 @@
 //! OSC 52 is not an ask: it is a program copying text to the clipboard, which the window puts
 //! on its own. It is read here, with the same bytes, as [`Heard::Copied`].
 
-// Reading a shell's output is the server's: the window in a browser is only told what it asked.
-#[cfg(not(target_arch = "wasm32"))]
 mod scanner;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use scanner::{Attention, Heard, Scanner};
 
 use serde::{Deserialize, Serialize};
@@ -52,7 +49,6 @@ impl Asked {
 
     /// Whether this is `agent` saying it has finished and is waiting to be typed at, rather
     /// than waiting on an answer - see [`WAITING_TO_BE_TYPED_AT`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn is_waiting_to_be_typed_at(&self, agent: crate::api::AgentKind) -> bool {
         let Self::Notification(message) = self else {
             return false;
@@ -75,7 +71,6 @@ impl Asked {
 /// Matched against the end of the message and for that agent alone: some sequences carry a
 /// title in front of the text, and another agent's notification may quote anything at all -
 /// a command it wants approved, say.
-#[cfg(not(target_arch = "wasm32"))]
 pub const WAITING_TO_BE_TYPED_AT: &[(crate::api::AgentKind, &str)] = &[
     // After a minute at its box with nothing typed into it.
     (
@@ -92,7 +87,7 @@ pub const WAITING_TO_BE_TYPED_AT: &[(crate::api::AgentKind, &str)] = &[
     ),
 ];
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::api::AgentKind;

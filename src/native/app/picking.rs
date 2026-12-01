@@ -77,7 +77,6 @@ impl App {
 
     /// Ask which file to read and edit in a tab of its own - the same tab the review opens a
     /// file into - with the picker opened on the repo.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn pick_file_to_edit(&mut self) {
         let Some(repo_root) = self.repo_root() else {
             self.model.error("no repo is open in this window yet");
@@ -91,7 +90,6 @@ impl App {
     /// A file of the repo opens in the window's own review. Any other is handed on the way a
     /// file `moon open` named is, and opens through a session on the project it does sit in -
     /// see [`crate::native::open_from_shell`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn open_picked_file(&mut self, picked: std::path::PathBuf) {
         let Some(repo_root) = self.repo_root() else {
             self.model.error("no repo is open in this window yet");

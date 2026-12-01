@@ -110,12 +110,16 @@ fn a_marked_workspace_keeps_its_color_across_the_theme_switch() {
     );
 
     // The mark outlives the window: it is what the next launch reads.
-    let settings = crate::settings::load();
-    assert_eq!(
-        settings.workspace_color(&repo_path),
-        WorkspaceColor::Teal,
-        "the mark should have been written to the settings"
-    );
+    // Written on a worker thread, so it is waited for.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while crate::settings::load().workspace_color(&repo_path) != WorkspaceColor::Teal {
+        assert!(
+            Instant::now() < deadline,
+            "the mark should have been written to the settings"
+        );
+        harness.step();
+        std::thread::sleep(Duration::from_millis(10));
+    }
 
     // Act: the same window, thrown to the light palette.
     switch_theme.store(true, Ordering::Relaxed);

@@ -24,16 +24,9 @@ pub(crate) struct AppState {
 
 impl AppState {
     /// A window's or a server's state, as it starts - see [`moon_core::api::AppState::build`].
-    pub(crate) fn build(
-        last_activity: Arc<Mutex<Instant>>,
-        home_repo: Option<std::path::PathBuf>,
-    ) -> Self {
+    pub(crate) fn build(last_activity: Arc<Mutex<Instant>>) -> Self {
         Self {
-            core: moon_core::api::AppState::build(
-                last_activity,
-                home_repo,
-                crate::palette_history::path(),
-            ),
+            core: moon_core::api::AppState::build(last_activity, crate::palette_history::path()),
             display: Arc::default(),
             lsp: Arc::new(crate::lsp::LanguageServers::new()),
         }

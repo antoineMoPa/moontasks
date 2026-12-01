@@ -8,8 +8,6 @@
 //! `crate::moontasks::service::list_review_requests`.
 
 // The files are read where the board's folder is, which is the server's side.
-#[cfg(not(target_arch = "wasm32"))]
 mod on_disk;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use on_disk::*;

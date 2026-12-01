@@ -13,7 +13,6 @@ use egui_command_palette::Row;
 
 use crate::{api::ContentMatch, native::app::App};
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::drawing::quick_task_row;
 use super::drawing::row_of;
 use super::rows::{asked_of, content_row, file_row, start_both_searches};
@@ -305,7 +304,6 @@ fn keep_shown<T: Clone + PartialEq>(
 pub(super) fn command_sections(app: &App) -> Vec<Listed> {
     let query = app.model.palette.query();
     // A line of shell lists nothing else.
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(line) = super::shell::typed_line(app) {
         return vec![super::shell::listed(app, line)];
     }
@@ -315,7 +313,6 @@ pub(super) fn command_sections(app: &App) -> Vec<Listed> {
     }
     let mut listed = Vec::new();
     listed.extend(whole_section(SectionKind::Commands, commands));
-    #[cfg(not(target_arch = "wasm32"))]
     listed.extend(task_section(app, query));
     if searches_repo(app) {
         let asked = asked_of(app);
@@ -326,7 +323,6 @@ pub(super) fn command_sections(app: &App) -> Vec<Listed> {
 }
 
 /// What is typed as the title of a quick task: one row, with a chip per agent.
-#[cfg(not(target_arch = "wasm32"))]
 fn task_section(app: &App, query: &str) -> Option<Listed> {
     let task = crate::native::board::quick_task::offered(app, query)?;
     let command = task.command();
@@ -345,7 +341,6 @@ fn task_section(app: &App, query: &str) -> Option<Listed> {
 }
 
 /// The agent the chip at `choice` of the row at `row` stands for. Only the task row has chips.
-#[cfg(not(target_arch = "wasm32"))]
 fn task_agent_at(
     app: &App,
     listed: &[Listed],
@@ -372,7 +367,6 @@ fn task_agent_at(
 }
 
 /// What a click on a chip of the task row runs: the task, started with that chip's agent.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn task_started_from_chip(
     app: &App,
     listed: &[Listed],

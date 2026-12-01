@@ -9,11 +9,8 @@
 //! staged, so that is what the message is written from - unstaged work belongs to the commit
 //! after this one.
 
-// Running the agent is the server's: the window in a browser is only handed what it wrote.
-#[cfg(not(target_arch = "wasm32"))]
 mod writing;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use writing::suggest_commit_message;
 
 use serde::{Deserialize, Serialize};

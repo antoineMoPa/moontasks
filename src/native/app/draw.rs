@@ -14,7 +14,6 @@ use crate::native::{
     workspace::SHELL_REPAINT_INTERVAL,
 };
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::native::menu::NativeMenu;
 use crate::native::{menu::MenuAction, palette::CommandAction};
 
@@ -250,25 +249,12 @@ impl App {
     pub(crate) fn apply_menu_actions(&mut self, picked: Vec<MenuAction>) {
         for action in picked {
             let picked = match action {
-                #[cfg(target_arch = "wasm32")]
-                MenuAction::FocusTab(pane_id) => {
-                    // Not focused here: the hamburger of a phone's tab strip is drawn while the
-                    // workspace has the layout lent out, and focusing in it would find nothing.
-                    self.pending_tab_focus = Some(pane_id);
-                    continue;
-                }
                 MenuAction::ToggleTheme => CommandAction::ToggleTheme,
-                #[cfg(not(target_arch = "wasm32"))]
                 MenuAction::InstallLaunchers => CommandAction::InstallLaunchers,
-                #[cfg(not(target_arch = "wasm32"))]
                 MenuAction::UninstallMoon => CommandAction::UninstallMoon,
-                #[cfg(not(target_arch = "wasm32"))]
                 MenuAction::NewWindow(frame) => CommandAction::NewWindow(frame),
-                #[cfg(not(target_arch = "wasm32"))]
                 MenuAction::RestartWindow => CommandAction::RestartWindow,
-                #[cfg(not(target_arch = "wasm32"))]
                 MenuAction::OpenFile => CommandAction::OpenFile,
-                #[cfg(not(target_arch = "wasm32"))]
                 MenuAction::NewFile => CommandAction::NewFile,
                 MenuAction::FindFile => CommandAction::FindFile,
                 MenuAction::SearchContent => CommandAction::SearchContent,
@@ -291,22 +277,16 @@ impl App {
                 }
                 MenuAction::OpenWorkLog => CommandAction::OpenWorkLog,
                 MenuAction::OpenWire => CommandAction::OpenWire,
-                #[cfg(target_arch = "wasm32")]
-                MenuAction::ShowWebAccount => CommandAction::ShowWebAccount,
-                #[cfg(any(target_arch = "wasm32", target_os = "linux", test))]
+                #[cfg(any(target_os = "linux", test))]
                 MenuAction::StartApplication(place) => CommandAction::StartApplication(
                     self.applications_offered().command_at(place).to_owned(),
                 ),
-                #[cfg(any(target_arch = "wasm32", target_os = "linux", test))]
+                #[cfg(any(target_os = "linux", test))]
                 MenuAction::ListApplications => {
                     self.list_installed_applications();
                     continue;
                 }
-                #[cfg(not(target_arch = "wasm32"))]
-                MenuAction::OpenInWeb => CommandAction::OpenInWeb,
-                #[cfg(not(target_arch = "wasm32"))]
                 MenuAction::GeneratePassKey => CommandAction::GeneratePassKey,
-                #[cfg(not(target_arch = "wasm32"))]
                 MenuAction::OpenUsers => {
                     CommandAction::OpenPane(crate::native::panes::OpenPaneRequest::Extension {
                         name: "users".to_string(),
@@ -379,16 +359,8 @@ impl App {
         self.remember_opened_project();
         self.follow_project_color();
         self.follow_saved_theme();
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.restore_workspace(ctx);
-            self.remember_workspace();
-        }
         self.update_window_title(ctx);
         self.drain_attachments();
-        self.keep_parked_spaces_alive();
-        #[cfg(target_arch = "wasm32")]
-        self.remember_tab_order();
         self.model
             .tick_toasts(ctx.input(|input| input.stable_dt).min(0.25));
 
@@ -396,26 +368,9 @@ impl App {
         // tabs and the bar at the foot show it too.
         crate::native::background::paint_window(self, ui, self.palette_of().bg);
 
-        // The browser header reserves space before every stage, including the
-        // project prompt and opening screen.
-        #[cfg(target_arch = "wasm32")]
-        if crate::native::workspace::in_a_phone_window(ctx) {
-            self.draw_web_account_header(ui);
-        } else {
-            let picked = crate::native::menu::bar::draw(
-                ui,
-                &self.palette_of(),
-                &self.model.project,
-                self.applications_offered(),
-                #[cfg(target_arch = "wasm32")]
-                &self.web_account_label(),
-            );
-            self.apply_menu_actions(picked);
-        }
-
         // Before a project is open the workspace is its one empty frame, with the launch screen
-        // drawn in it - see `empty_frame_ui` - so the tab strip, the status bar and the spaces
-        // in it are where they are once one is.
+        // drawn in it - see `empty_frame_ui` - so the tab strip and the status bar are where
+        // they are once one is.
         if !matches!(self.model.stage, Stage::Ready) {
             self.apply_launch_screen_shortcuts(ctx);
             self.draw_status_bar(ui);
@@ -427,25 +382,21 @@ impl App {
             return;
         }
 
-        // The system's bar on macOS; a browser's window draws its own below, once the frame
-        // is laid out - see `draw_menu_bar`.
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let picked = self
-                .menu
-                .as_ref()
-                .map(NativeMenu::drain)
-                .unwrap_or_default();
-            self.apply_menu_actions(picked);
-            if let Some(menu) = &self.menu {
-                menu.show_project(&self.model.project, self.model.last_target.as_deref());
-            }
+        // The system's bar on macOS; `moon desktop` draws its own below, once the frame is laid
+        // out - see `draw_menu_bar`.
+        let picked = self
+            .menu
+            .as_ref()
+            .map(NativeMenu::drain)
+            .unwrap_or_default();
+        self.apply_menu_actions(picked);
+        if let Some(menu) = &self.menu {
+            menu.show_project(&self.model.project, self.model.last_target.as_deref());
         }
 
         self.quit_would_kill_shells(ctx);
         self.apply_shortcuts(ctx);
         // After the window has taken the chords that are its own, so what is left is the pane's.
-        #[cfg(not(target_arch = "wasm32"))]
         self.forward_keys_to_extension(ctx);
         match self.pending_tab_action.take() {
             Some(TabAction::New) => self.open_shell_tab(),
@@ -453,19 +404,13 @@ impl App {
             None => {}
         }
         let focused = ctx.input(|input| input.focused);
-        #[cfg(target_arch = "wasm32")]
-        let poll = crate::web::activity::active();
-        #[cfg(not(target_arch = "wasm32"))]
-        let poll = true;
-        if poll {
-            self.poll_reviews(focused);
-            self.poll_submodules(focused);
-            self.poll_review_requests();
-            self.poll_running_shells();
-            self.poll_visualizations();
-            self.poll_language_server_work();
-            self.poll_board();
-        }
+        self.poll_reviews(focused);
+        self.poll_submodules(focused);
+        self.poll_review_requests();
+        self.poll_running_shells();
+        self.poll_visualizations();
+        self.poll_language_server_work();
+        self.poll_board();
         // Text a shell copied with OSC 52: the last one is what the clipboard holds.
         for text in std::mem::take(&mut self.model.shell_copies) {
             ctx.copy_text(text);
@@ -480,12 +425,8 @@ impl App {
         if let Some(fragment_path) = self.model.board.opened_visualization.take() {
             crate::native::visualizations::open_kept_visualization(&mut self.model, &fragment_path);
         }
-        // A browser has no shell to type `moon open` in, and no socket for one to reach it by.
-        #[cfg(not(target_arch = "wasm32"))]
         self.follow_shell_asks(ctx);
-        #[cfg(not(target_arch = "wasm32"))]
         self.follow_extensions(ctx);
-        #[cfg(not(target_arch = "wasm32"))]
         self.let_go_of_hidden_minerve_views();
         if std::mem::take(&mut self.model.project_pending) {
             self.load_project();
@@ -509,10 +450,6 @@ impl App {
         self.remember_selected_agent();
         self.prune_diff_cache();
 
-        #[cfg(target_arch = "wasm32")]
-        if crate::native::workspace::in_a_phone_window(ctx) {
-            self.tab_entries_for_strip = self.tab_menu_entries();
-        }
         // A window that is its machine's desktop has no system to draw a bar for it either -
         // see `moon desktop`.
         #[cfg(target_os = "linux")]
@@ -522,8 +459,6 @@ impl App {
                 &self.palette_of(),
                 &self.model.project,
                 self.applications_offered(),
-                #[cfg(target_arch = "wasm32")]
-                &self.web_account_label(),
             );
             self.apply_menu_actions(picked);
         }
@@ -549,10 +484,6 @@ impl App {
         crate::native::file_tree::follow(self, ctx);
         // A place a language server named, gone to or listed now the tree is drawn.
         crate::native::places::follow(self);
-        #[cfg(target_arch = "wasm32")]
-        if let Some(pane_id) = self.pending_tab_focus.take() {
-            self.model.layout.focus_pane(pane_id);
-        }
         // Deferred so a pane is never mutated while the tree that holds it is being drawn.
         if let Some(action) = self.pending_action.take() {
             self.run_action(ctx, action);
@@ -596,9 +527,8 @@ impl App {
             POLL_INTERVAL
         });
 
-        // Last, because it can put this whole app away for another space's.
         if emptied {
-            self.close_space_or_window(ctx);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
 }

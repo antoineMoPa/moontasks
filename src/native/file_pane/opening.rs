@@ -5,7 +5,6 @@ use egui_frames::PaneId;
 use egui_moon_code_ide::LanguageSource;
 
 use crate::api::encrypted_files::WriteEncryptedFileRequest;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::native::file_picker::PickPurpose;
 use crate::native::{
     app::App,
@@ -184,7 +183,6 @@ impl App {
 
     /// Start a tab on a path nothing is at yet - see [`FileEditor::new_file`]. A tab already
     /// open on the path keeps what it has: the new file is already being written there.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn begin_new_file(&mut self, pane_id: PaneId, file_path: &str) {
         let asks_language_servers = self.asks_language_servers;
         self.model
@@ -194,7 +192,6 @@ impl App {
     }
 
     /// Start a tab on a file with no name yet - see [`FileEditor::untitled_file`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn begin_untitled_file(&mut self, pane_id: PaneId, placeholder_path: &str) {
         let asks_language_servers = self.asks_language_servers;
         self.model.file_editors.entry(pane_id).or_insert_with(|| {
@@ -205,7 +202,6 @@ impl App {
     /// Ask where an untitled tab's file goes, with the picker opened on the repo. The tab is
     /// still untitled as this returns: the picker saves it once it has a pick, in
     /// [`App::save_untitled_file_as`].
-    #[cfg(not(target_arch = "wasm32"))]
     fn name_untitled_file(&mut self, pane_id: PaneId, session_id: &str) {
         let Some(repo_root) = self.repo_root() else {
             self.model.error("no repo is open in this window yet");
@@ -225,7 +221,6 @@ impl App {
     /// The window's own picker has a place for an untitled tab's file: name the tab after it,
     /// and go on with the save that asked. `is_there` is whether a file already has the name,
     /// which the picker said in so many words on the row that was picked.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn save_untitled_file_as(
         &mut self,
         pane_id: PaneId,
@@ -245,7 +240,6 @@ impl App {
     /// Name an untitled tab after the place picked for its file: an absolute path whose
     /// folder is resolved. `false` for a place outside the repo, which the tab's session
     /// cannot write, and the tab stays untitled.
-    #[cfg(not(target_arch = "wasm32"))]
     fn name_untitled_tab(
         &mut self,
         pane_id: PaneId,
@@ -338,7 +332,6 @@ impl App {
 
     /// Write the file a pane is editing back to the working tree.
     pub(crate) fn save_file_pane(&mut self, pane_id: PaneId, session_id: &str) {
-        #[cfg(not(target_arch = "wasm32"))]
         if self
             .model
             .file_editors

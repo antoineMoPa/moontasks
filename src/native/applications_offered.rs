@@ -15,7 +15,7 @@ use crate::{
 /// Where an application is among the ones offered. A menu's item names its application by
 /// this rather than by its command, because what a menu asks for is `Copy` - see
 /// [`MenuAction`](crate::native::menu::MenuAction).
-#[cfg(any(target_arch = "wasm32", target_os = "linux", test))]
+#[cfg(any(target_os = "linux", test))]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ApplicationPlace {
     /// Its place among the person's own.
@@ -45,7 +45,7 @@ impl<'a> ApplicationsOffered<'a> {
 
     /// The line of shell that starts the application at `place` - a place in the lists the
     /// menu that named it was drawn from, this frame.
-    #[cfg(any(target_arch = "wasm32", target_os = "linux", test))]
+    #[cfg(any(target_os = "linux", test))]
     pub(crate) fn command_at(&self, place: ApplicationPlace) -> &'a str {
         match place {
             ApplicationPlace::Own(place) => &self.own[place].command,

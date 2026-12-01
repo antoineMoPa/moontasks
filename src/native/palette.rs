@@ -7,7 +7,6 @@ mod drawing;
 pub(crate) mod history;
 mod rows;
 mod sections;
-#[cfg(not(target_arch = "wasm32"))]
 mod shell;
 
 pub(crate) use commands::commands_for;
@@ -17,7 +16,6 @@ pub(in crate::native) use drawing::{
 };
 pub(crate) use history::HistoryState;
 pub(crate) use sections::SectionsState;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use shell::ShellRun;
 
 use rows::{code_action_rows, content_rows, file_rows, place_rows, rename_rows};
@@ -105,24 +103,16 @@ pub(crate) enum CommandAction {
     ToggleTheme,
     /// Paint this window's ground, so it is told from the other windows open beside it.
     MarkWorkspace(crate::native::workspace_color::WorkspaceColor),
-    // This one and the next two start programs on this machine, and `OpenFile` is its file
-    // picker: none of them is anything a browser's window can do.
-    #[cfg(not(target_arch = "wasm32"))]
     InstallLaunchers,
     /// Take the installed executable and its launchers off this machine, on the second ask.
-    #[cfg(not(target_arch = "wasm32"))]
     UninstallMoon,
     /// Another window of one of the three programs, on its launch screen.
-    #[cfg(not(target_arch = "wasm32"))]
     NewWindow(crate::cli::Frame),
     /// Start this program again on the repo this window is on, and close this window.
-    #[cfg(not(target_arch = "wasm32"))]
     RestartWindow,
     /// Ask the OS which file of the repo to open for editing, and open it in a tab.
-    #[cfg(not(target_arch = "wasm32"))]
     OpenFile,
     /// Open an empty tab with no name, which its first save asks for.
-    #[cfg(not(target_arch = "wasm32"))]
     NewFile,
     /// Turn the palette into the file finder, where what is typed is a file name.
     FindFile,
@@ -146,20 +136,7 @@ pub(crate) enum CommandAction {
     RunInShell(String),
     /// Put this window's project down and go back to its launch screen, to open another.
     SwitchProject,
-    /// The space at this place in the list comes to the front.
-    GoToSpace(usize),
-    NextSpace,
-    /// The space at `from` takes the place `to` in the list, the ones between it and there
-    /// making room.
-    MoveSpace {
-        from: usize,
-        to: usize,
-    },
-    PreviousSpace,
-    /// Put the space at this place in the list away, unless it is the only one.
-    CloseSpaceAt(usize),
     /// Start an open extension over from its script - see [`crate::extensions`].
-    #[cfg(not(target_arch = "wasm32"))]
     RestartExtension(String),
     /// Ask what the name at the caret of the file tab in front is, and open the palette on it
     /// to type a new one - see [`crate::native::renaming`].
@@ -189,20 +166,11 @@ pub(crate) enum CommandAction {
     StartApplication(String),
     /// Stop every application on the server's desktop, which ends it.
     EndDisplay,
-    #[cfg(target_arch = "wasm32")]
-    ShowWebAccount,
-    /// This window's repo in a browser - see `crate::native::open_in_web`. Nothing a
-    /// browser's window has to offer: it is the browser.
-    #[cfg(not(target_arch = "wasm32"))]
-    OpenInWeb,
     /// A new pass key to this window's server, on the clipboard - see
-    /// `crate::native::pass_key`. A browser's window is let in already, and has no server of
-    /// its own to make one for.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// `crate::native::pass_key`.
     GeneratePassKey,
     /// Make a card with this title and start this agent on it, told the title - see
-    /// [`crate::native::board::quick_task`]. A browser's window cannot tell a shell a line.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// [`crate::native::board::quick_task`].
     StartQuickTask {
         title: String,
         start: crate::native::board::quick_task::QuickStart,
@@ -345,7 +313,6 @@ mod tests {
     /// A title typed into the palette is offered as a quick task, on one row with a chip per
     /// agent and the selected one picked - in the last section, so `wl` is still the work log
     /// on Enter, and the repo's files and lines come between the two.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_typed_title_is_offered_as_a_quick_task_after_the_commands() {
         let fixture = crate::native::ui_tests::seeded_fixture("palette-quick-task");

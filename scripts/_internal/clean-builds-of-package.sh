@@ -11,16 +11,12 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
 PACKAGE="moontasks"
-WASM_TARGET="wasm32-unknown-unknown"
 
-# Each place the package is built, as the `cargo clean` arguments that name it: the native debug
-# and release builds, the browser build build.rs makes for each of them in `web-build`, and the
-# Linux release build of build-release.sh, which has a browser build of its own.
+# Each place the package is built, as the `cargo clean` arguments that name it: the debug and
+# release builds.
 BUILDS=(
     ""
     "--release"
-    "--target-dir target/web-build --target $WASM_TARGET"
-    "--target-dir target/web-build --target $WASM_TARGET --release"
 )
 
 for build in "${BUILDS[@]}"; do

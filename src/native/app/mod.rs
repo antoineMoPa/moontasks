@@ -4,17 +4,10 @@ mod actions;
 mod draw;
 mod picking;
 mod settings;
-mod spaces;
 mod switching;
-#[cfg(any(target_arch = "wasm32", test))]
-mod web_windows;
-#[cfg(not(target_arch = "wasm32"))]
 mod windows;
-#[cfg(not(target_arch = "wasm32"))]
-mod workspace_projects;
 
 pub(crate) use draw::window_title;
-pub(crate) use spaces::{SpaceView, Spaces};
 
 use std::{
     collections::HashMap,
@@ -22,7 +15,6 @@ use std::{
     time::Duration,
 };
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::native::panes::Pane;
 use anyhow::Result;
 use egui_frames::{Frames, Layout, PaneId};
@@ -95,10 +87,6 @@ pub(crate) enum TerminalHolder {
 
 pub(crate) struct App {
     pub(crate) model: Model,
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) web_account: Option<crate::web::account::Account>,
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) showing_web_account: bool,
     pub(crate) tasks: Tasks,
     pub(crate) terminals: HashMap<String, egui_tty::Terminal>,
     /// The pty of each commit pane's last run, kept until that pane runs something else.
@@ -137,16 +125,6 @@ pub(crate) struct App {
     /// The chord that raises each tab within cmd+1..cmd+9's reach - the active frame's tabs -
     /// worked out before the strips are drawn and worn at the right of their titles.
     pub(crate) tab_shortcuts: HashMap<PaneId, String>,
-    /// A tab the hamburger asked to bring to the front, done once the workspace is drawn.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) pending_tab_focus: Option<PaneId>,
-    /// Every open tab, the one most recently in front first - what the hamburger lists.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) tabs_most_recent_first: Vec<PaneId>,
-    /// The tabs as the hamburger in the strip of a phone's window lists them, worked out before
-    /// the workspace is drawn: while it is, the layout is lent out to it.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) tab_entries_for_strip: Vec<crate::native::menu::bar::TabEntry>,
     /// The tab the keyboard was last handed to, so a different one coming to the front -
     /// however it got there - is noticed once rather than every frame it stays there.
     pub(crate) keyboard_pane: Option<PaneId>,
@@ -166,16 +144,10 @@ pub(crate) struct App {
     /// about this wiring turns it on for its own pane, on a file nothing serves - see
     /// `crate::native::file_pane::FileEditor::asks_language_servers_for_test`.
     pub(crate) asks_language_servers: bool,
-    /// Whether this window reopens the projects its spaces held last run, once the settings
-    /// have come - see [`App::restore_workspace`]. Only the window the person started sets it,
-    /// since a space built later must not reopen them again.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) restores_workspace: bool,
     /// The keyboard, read through the binding table. It holds the state of a prefix chord
     /// that has begun - the `C-x` of `C-x o` - between frames.
     keymap: Keymap,
     /// The macOS menu bar, if this platform has one.
-    #[cfg(not(target_arch = "wasm32"))]
     menu: Option<crate::native::menu::NativeMenu>,
     /// Parsed diffs, keyed by hunk. Word diffing a hunk is quadratic in its line lengths,
     /// which a file like `Cargo.lock` has thousands of, so it must not happen per frame.
@@ -225,43 +197,33 @@ pub(crate) struct App {
     /// Until when a quit that was warned about goes through unasked.
     quit_armed_until: Option<Instant>,
     /// Until when a second ask to uninstall is the yes the first one asked for.
-    #[cfg(not(target_arch = "wasm32"))]
     uninstall_armed_until: Option<Instant>,
-    // `moon open`'s, down to `window_is_in_front` - see `open_from_shell`. A browser has no
-    // shell to type it in.
+    // `moon open`'s, down to `window_is_in_front` - see `open_from_shell`.
     /// The socket a `moon open` typed in a shell reaches this window on, and the record
     /// saying which project it is on. `None` in a ui test, which listens for nothing - see
     /// [`App::listen_for_shell_asks`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) shell_asks: Option<crate::instances::window::ShellAsks>,
     /// The project that record was last written with, so it is rewritten when the window
     /// opens another project and not on every frame.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) project_asks_reach_this_window_on: Option<std::path::PathBuf>,
     /// Files shells have asked for, waiting their turn: opening a tab goes through the one
     /// deferred slot every other pane change does, so they are opened one to a frame.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) asked_files: std::collections::VecDeque<crate::instances::window::OpenFileAsked>,
     /// Folders `moon shell <folder>` asked for a shell in, waiting for this window to be on a
     /// project so the shell has a session to be started through.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) asked_shells: std::collections::VecDeque<crate::instances::window::OpenShellAsked>,
     /// The folder `moon open <folder>` asked for the file picker on, waiting for this window
     /// to be on a project so a file picked there has a session to open through. One and no
     /// queue: the picker is one box over the window, so the last folder asked for is the one.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) asked_file_pick: Option<crate::instances::window::PickFileAsked>,
     /// The tabs `moon edit --wait` asks opened, which the shell that asked is waiting on -
     /// see [`crate::native::open_from_shell::WaitedTab`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) waited_tabs: Vec<crate::native::open_from_shell::WaitedTab>,
     /// Where the repo's side put the files of projects this window is not itself on, until
     /// each is opened - see [`crate::native::open_from_shell`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) places_of_asked_files: crate::native::open_from_shell::PlacesOfAskedFiles,
     /// Whether the window was in front on the last frame, so the frame it comes forward on
     /// is the one that writes that down for the shells to read.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) window_is_in_front: bool,
     /// The native webviews laid over webview panes - see [`crate::native::webview_pane`].
     pub(crate) webviews: crate::native::webview_pane::Webviews,
@@ -275,8 +237,6 @@ pub(crate) struct App {
     /// Whether this window is the window manager of the session it runs in - what
     /// `moon desktop` opens. A window inside somebody else's desktop manages nothing.
     pub(crate) manages_the_session: bool,
-    /// The other spaces of this window, parked - see [`spaces`].
-    pub(crate) spaces: Spaces,
 }
 
 struct CachedDiff {
@@ -297,9 +257,7 @@ struct CachedDiff {
 ///
 /// The first frame of a review has no card heights to skip the off-screen cards by, so it
 /// builds the lines of every hunk in the diff. Reading them all as code in that one frame is
-/// a second or so natively, and seven in a browser, where the grammar's backtracking regexes
-/// run in wasm - with the page frozen the whole time, since the browser's thread is the one
-/// drawing. Spread over frames, a card shows plain for a frame or two and takes its colours
+/// a second or so. Spread over frames, a card shows plain for a frame or two and takes its colours
 /// as soon as it comes up; the cards out of sight are skipped once measured and are only read
 /// when scrolled to.
 const CODE_READING_PER_FRAME: Duration = Duration::from_millis(8);
@@ -384,9 +342,7 @@ impl App {
                 work_log_entries_waiting: HashMap::new(),
                 server_display: None,
                 display_wants_showing: false,
-                #[cfg(not(target_arch = "wasm32"))]
                 extension_panes: HashMap::new(),
-                #[cfg(not(target_arch = "wasm32"))]
                 minerve_views: Default::default(),
                 markdown_cache: Default::default(),
                 find: None,
@@ -396,7 +352,6 @@ impl App {
                 opened_project: None,
                 project_path: None,
                 adopt_shells_pending: false,
-                adopts_shells_on_open: true,
                 open_shell_pending: false,
                 restored_layout: None,
                 visualizations: Default::default(),
@@ -407,10 +362,6 @@ impl App {
                 settings: None,
                 installed_applications: None,
             },
-            #[cfg(target_arch = "wasm32")]
-            web_account: None,
-            #[cfg(target_arch = "wasm32")]
-            showing_web_account: false,
             tasks,
             terminals: HashMap::new(),
             commit_terminals: HashMap::new(),
@@ -446,16 +397,9 @@ impl App {
             window_drag: Default::default(),
             pending_tab_action: None,
             tab_shortcuts: HashMap::new(),
-            #[cfg(target_arch = "wasm32")]
-            pending_tab_focus: None,
-            #[cfg(target_arch = "wasm32")]
-            tabs_most_recent_first: Vec::new(),
-            #[cfg(target_arch = "wasm32")]
-            tab_entries_for_strip: Vec::new(),
             keyboard_pane: None,
             front_pane: None,
             pane_taking_keyboard: None,
-            #[cfg(not(target_arch = "wasm32"))]
             menu: None,
             diffs: HashMap::new(),
             code_reading_until: Instant::now(),
@@ -466,8 +410,6 @@ impl App {
             decoded_images: HashMap::new(),
             // Turned on by the window itself - see the field.
             asks_language_servers: false,
-            #[cfg(not(target_arch = "wasm32"))]
-            restores_workspace: false,
             keymap: Keymap::default(),
             needs_style: true,
             styled_over_a_scene: false,
@@ -479,31 +421,21 @@ impl App {
             // What `run` opened the window with, so the first frame has nothing to say.
             window_title: window_title(launch.frame, None),
             quit_armed_until: None,
-            #[cfg(not(target_arch = "wasm32"))]
             uninstall_armed_until: None,
             // Started by the window itself - see the field.
-            #[cfg(not(target_arch = "wasm32"))]
             shell_asks: None,
-            #[cfg(not(target_arch = "wasm32"))]
             project_asks_reach_this_window_on: None,
-            #[cfg(not(target_arch = "wasm32"))]
             asked_files: std::collections::VecDeque::new(),
-            #[cfg(not(target_arch = "wasm32"))]
             asked_shells: std::collections::VecDeque::new(),
-            #[cfg(not(target_arch = "wasm32"))]
             asked_file_pick: None,
-            #[cfg(not(target_arch = "wasm32"))]
             waited_tabs: Vec::new(),
-            #[cfg(not(target_arch = "wasm32"))]
             places_of_asked_files: Arc::new(Mutex::new(HashMap::new())),
-            #[cfg(not(target_arch = "wasm32"))]
             window_is_in_front: false,
             webviews: Default::default(),
             displays: Default::default(),
             #[cfg(target_os = "linux")]
             applications: Default::default(),
             manages_the_session: false,
-            spaces: Spaces::default(),
         };
 
         app.load_settings();
@@ -517,7 +449,6 @@ impl App {
     /// Put up the application menu. Only [`crate::native::run`] calls this: on macOS the
     /// menu bar may only be built on the main thread, which is where the window lives but is
     /// not where a test runs.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn install_menu(&mut self) {
         self.menu = crate::native::menu::NativeMenu::install(self.frame);
     }
@@ -653,28 +584,15 @@ impl App {
 /// Where the pane arrangement is kept between runs. Which agent comments go to is not here:
 /// that belongs to the person rather than to the window, so it lives in
 /// [`crate::settings`] - one file, in the server's home directory, that they can read and edit.
-#[cfg(not(target_arch = "wasm32"))]
 const LAYOUT_STORAGE_KEY: &str = "moontasks-workspace-layout";
 /// The key it was saved under before moon was moontasks, read when the new one is not there.
 const OLD_LAYOUT_STORAGE_KEY: &str = "moonreview-workspace-layout";
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        #[cfg(target_arch = "wasm32")]
-        if self
-            .web_account
-            .as_ref()
-            .is_some_and(|account| account.0.borrow().stopped)
-        {
-            self.draw_web_account(ui.ctx());
-            return;
-        }
         self.draw(ui);
         // The hooks of this window's boards start their runs here while it is the one in use.
-        #[cfg(not(target_arch = "wasm32"))]
         crate::moontasks::hooks::note_window_focus(ui.ctx().input(|input| input.focused));
-        #[cfg(target_arch = "wasm32")]
-        self.draw_web_account(ui.ctx());
         // After the draw, which the pane arrangement is lent out to.
         self.settle_displays(ui.ctx());
         // Here rather than in `draw`: a webview is a child of the window, whose handle only
@@ -714,18 +632,7 @@ impl eframe::App for App {
         );
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn auto_save_interval(&self) -> Duration {
-        Duration::from_secs(3)
-    }
-
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = storage;
-            self.save_web_window();
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Ok(encoded) = serde_json::to_string(&self.model.layout) {
             storage.set_string(LAYOUT_STORAGE_KEY, encoded);
         }
@@ -737,7 +644,6 @@ impl App {
     ///
     /// A malformed or outdated value is simply ignored: a window that opens on the default
     /// arrangement is a far better outcome than one that refuses to open.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn restore_layout_from(&mut self, storage: Option<&dyn eframe::Storage>) {
         let Some(encoded) = storage.and_then(|storage| {
             storage

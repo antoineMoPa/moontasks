@@ -6,7 +6,7 @@ description = "moon without a window: the task board, its agents and shells, the
 license = "MIT"
 
 # Nothing here may draw: no egui, eframe, wgpu, winit or wry. The full moon draws this crate
-# with egui, moon_tui draws it in a terminal. `scripts/check-core-has-no-gui.sh` holds the line.
+# with egui. `scripts/check-core-has-no-gui.sh` holds the line.
 
 [features]
 # The helpers the full moon's own tests seed this crate's state with.
@@ -27,17 +27,12 @@ miniz_oxide = "0.8"
 web-time = "1"
 zeroize = { version = "1.8", features = ["serde"] }
 uuid = "1"
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 getrandom_03 = { package = "getrandom", version = "0.3" }
 libc = "0.2"
 libghostty-vt = "0.2.1"
 portable-pty = "0.9.0"
 sha2 = "0.10"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time", "io-util", "process", "net"] }
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-getrandom_03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
 
 [dev-dependencies]
 flate2 = "1"

@@ -100,8 +100,6 @@ async fn verify(token: String) -> Result<Account> {
         email,
         token,
         unix_user: None,
-        layout: None,
-        windows: Default::default(),
     })
 }
 #[derive(Deserialize)]

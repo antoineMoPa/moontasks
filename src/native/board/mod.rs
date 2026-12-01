@@ -23,7 +23,6 @@ pub(crate) mod marks;
 pub(crate) mod motion;
 pub(crate) mod past_hook_runs;
 pub(crate) mod placing;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod quick_task;
 pub(crate) mod resources;
 pub(crate) mod review_dismiss;

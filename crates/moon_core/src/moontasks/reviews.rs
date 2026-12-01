@@ -37,24 +37,16 @@
 //! Where the review and the code stand is the folder. Older files may still carry a `deploy:`
 //! line, which is read and shown but moves nothing.
 
-#[cfg(not(target_arch = "wasm32"))]
 mod git_stage;
-#[cfg(not(target_arch = "wasm32"))]
 mod on_disk;
-#[cfg(not(target_arch = "wasm32"))]
 mod pull_request_link;
-#[cfg(not(target_arch = "wasm32"))]
 mod pull_request_state;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use git_stage::move_reviews_to_their_git_stage;
-#[cfg(not(target_arch = "wasm32"))]
 pub use on_disk::*;
-#[cfg(not(target_arch = "wasm32"))]
 pub use pull_request_link::find_pull_request_url;
-#[cfg(not(target_arch = "wasm32"))]
 pub use pull_request_state::read_known_pull_request_state;
 
 use serde::{Deserialize, Serialize};

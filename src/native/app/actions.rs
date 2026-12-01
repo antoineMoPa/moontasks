@@ -18,7 +18,6 @@ use crate::{
     project::ProjectCommand,
 };
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::native::menu::{MenuAction, NativeMenu};
 
 use super::{App, BACKGROUND_POLL_INTERVAL, BOARD_POLL_INTERVAL, POLL_INTERVAL, TabAction};
@@ -55,8 +54,6 @@ impl App {
             move |model, result| match result {
                 Ok(opened) => {
                     model.root_session_id = opened.session_id.clone();
-                    // Browser personal windows also restore their stable panes; native runs
-                    // reuse the arrangement geometry.
                     model.layout = crate::native::workspace::arrangement_for(
                         model.restored_layout.take(),
                         &opened.session_id,
@@ -66,7 +63,7 @@ impl App {
                     model.stage = Stage::Ready;
                     model.opened_project = Some(repo_path.clone());
                     model.project_path = Some(repo_path.clone());
-                    model.adopt_shells_pending = model.adopts_shells_on_open;
+                    model.adopt_shells_pending = true;
                     model.project_pending = true;
                     model.board.refresh_requested = true;
                     // `moonshell` opens on a shell, which has to be started before there is
@@ -316,7 +313,7 @@ impl App {
     /// Read what the board's tasks have asked to have looked at, and how each of them stands.
     ///
     /// Through the server, which is where the board's folder and the repos its rows name are:
-    /// a `--remote` window or one in a browser is on another machine.
+    /// a `--remote` window is on another machine.
     ///
     /// Read whole on every tick rather than only when one of the files has been written. What a
     /// row says is not only what the file says - a row is pending until its repo has nothing left
@@ -464,17 +461,11 @@ impl App {
             CommandAction::OpenPane(request) => self.open_pane(request),
             CommandAction::ToggleTheme => self.pick_theme(self.model.theme.toggled()),
             CommandAction::MarkWorkspace(color) => self.set_workspace_color(color),
-            #[cfg(not(target_arch = "wasm32"))]
             CommandAction::InstallLaunchers => self.install_launchers(),
-            #[cfg(not(target_arch = "wasm32"))]
             CommandAction::UninstallMoon => self.uninstall_moon(),
-            #[cfg(not(target_arch = "wasm32"))]
             CommandAction::NewWindow(frame) => self.open_new_window(frame),
-            #[cfg(not(target_arch = "wasm32"))]
             CommandAction::RestartWindow => self.restart_window(ctx),
-            #[cfg(not(target_arch = "wasm32"))]
             CommandAction::OpenFile => self.pick_file_to_edit(),
-            #[cfg(not(target_arch = "wasm32"))]
             CommandAction::NewFile => self.open_untitled_file(),
             CommandAction::FindFile => {
                 let in_front = self.review_in_front();
@@ -491,12 +482,6 @@ impl App {
             CommandAction::RunProject { target, which } => self.run_project(ctx, target, which),
             CommandAction::RunInShell(command) => self.run_in_shell(command),
             CommandAction::SwitchProject => self.switch_project(ctx),
-            CommandAction::GoToSpace(index) => self.go_to_space(ctx, index),
-            CommandAction::MoveSpace { from, to } => self.move_space(from, to),
-            CommandAction::NextSpace => self.go_to_next_space(ctx),
-            CommandAction::PreviousSpace => self.go_to_previous_space(ctx),
-            CommandAction::CloseSpaceAt(index) => self.close_space(ctx, index),
-            #[cfg(not(target_arch = "wasm32"))]
             CommandAction::RestartExtension(name) => self.restart_extension(&name),
             CommandAction::RenameSymbol => crate::native::renaming::start_in_front(self),
             CommandAction::FindPlaces(which) => crate::native::places::ask_in_front(self, which),
@@ -507,13 +492,7 @@ impl App {
             CommandAction::OpenWire => self.open_wire(),
             CommandAction::StartApplication(command) => self.start_application(command),
             CommandAction::EndDisplay => self.end_display(),
-            #[cfg(target_arch = "wasm32")]
-            CommandAction::ShowWebAccount => self.showing_web_account = true,
-            #[cfg(not(target_arch = "wasm32"))]
-            CommandAction::OpenInWeb => self.open_in_web(),
-            #[cfg(not(target_arch = "wasm32"))]
             CommandAction::GeneratePassKey => self.generate_pass_key(ctx),
-            #[cfg(not(target_arch = "wasm32"))]
             CommandAction::StartQuickTask { title, start } => {
                 crate::native::board::quick_task::start(self, title, start)
             }
@@ -551,18 +530,6 @@ impl App {
         );
     }
 
-    /// What a project whose run restarts the window gets in a browser: the program it would
-    /// start again is the server's, rebuilt or not, and a page has no process of it to start.
-    /// Said rather than done some other way - loading the page again would show the program
-    /// the server already had. The palette never offers it there; only a project's run asks.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn restart_window(&mut self, _ctx: &egui::Context) {
-        self.model.error(
-            "a window in a browser cannot restart the program behind it: restart `moon serve`"
-                .to_string(),
-        );
-    }
-
     /// The repo the window was launched on, as a path on whichever machine the backend reads.
     pub(crate) fn repo_root(&self) -> Option<std::path::PathBuf> {
         let session_id = self.model.root_session_id.clone();
@@ -577,7 +544,6 @@ impl App {
 
     /// Open an empty tab for a file that has no name yet. The tab is called `untitled`, or
     /// `untitled-2` and on while one of those is in use.
-    #[cfg(not(target_arch = "wasm32"))]
     fn open_untitled_file(&mut self) {
         let Some(repo_root) = self.repo_root() else {
             self.model.error("no repo is open in this window yet");
@@ -614,10 +580,8 @@ impl App {
     /// and done once - the same reason `Action::NewWindow` is deferred into one slot.
     pub(super) fn apply_launch_screen_shortcuts(&mut self, ctx: &egui::Context) {
         let mut closes = false;
-        #[cfg(not(target_arch = "wasm32"))]
         let mut new_window = None;
         let mut toggles_theme = false;
-        #[cfg(not(target_arch = "wasm32"))]
         for action in self
             .menu
             .as_ref()
@@ -636,17 +600,12 @@ impl App {
         for action in self.keymap.resolve(ctx, true, false) {
             match action {
                 Action::CloseTab => closes = true,
-                #[cfg(not(target_arch = "wasm32"))]
                 Action::NewWindow => new_window = Some(self.frame),
                 Action::ToggleTheme => toggles_theme = true,
-                // A space on its launch screen is left the way it is entered.
-                Action::NextSpace => self.pending_action = Some(CommandAction::NextSpace),
-                Action::PreviousSpace => self.pending_action = Some(CommandAction::PreviousSpace),
                 _ => {}
             }
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(frame) = new_window {
             self.open_new_window(frame);
         }
@@ -659,7 +618,7 @@ impl App {
             self.run_action(ctx, action);
         }
         if closes {
-            self.close_space_or_window(ctx);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
 
@@ -668,7 +627,7 @@ impl App {
     pub(super) fn close_active_tab(&mut self, ctx: &egui::Context) {
         match self.active_pane_id() {
             Some(pane_id) => self.pending_close = Some(pane_id),
-            None => self.close_space_or_window(ctx),
+            None => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
         }
     }
 
@@ -756,7 +715,6 @@ impl App {
             Action::SelectTab(index) => self.select_tab(index),
             // Deferred into the same slot the menu bar's item uses: on macOS the chord can
             // arrive as both, and two windows is not what one ⌘N asked for.
-            #[cfg(not(target_arch = "wasm32"))]
             Action::NewWindow => self.pending_action = Some(CommandAction::NewWindow(self.frame)),
             Action::SaveFile => {
                 if let Some((pane_id, Pane::File { session_id, .. })) = self.active_pane() {
@@ -768,10 +726,6 @@ impl App {
             Action::AdvanceHunk => self.apply_hunk_shortcut(true),
             Action::ReverseHunk => self.apply_hunk_shortcut(false),
             Action::FocusNextFrame => self.focus_next_frame(),
-            // Deferred: switching swaps the whole app, which cannot happen under the frame
-            // that is still being drawn from it.
-            Action::NextSpace => self.pending_action = Some(CommandAction::NextSpace),
-            Action::PreviousSpace => self.pending_action = Some(CommandAction::PreviousSpace),
             Action::Find => find::open(self),
             Action::FindFile => {
                 let in_front = self.review_in_front();

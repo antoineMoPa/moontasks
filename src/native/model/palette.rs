@@ -38,7 +38,6 @@ pub(crate) struct PaletteState {
     pub(crate) history: crate::native::palette::HistoryState,
     /// The line of shell run under the palette, while its output is up - see
     /// [`crate::native::palette::ShellRun`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) shell: Option<crate::native::palette::ShellRun>,
 }
 
@@ -74,10 +73,7 @@ impl PaletteState {
         self.places = None;
         self.sections = crate::native::palette::SectionsState::default();
         self.history.rest();
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.shell = None;
-        }
+        self.shell = None;
     }
 
     /// Open it on the commands, whose list also holds what the two searches find, in the repo
@@ -182,10 +178,7 @@ impl PaletteState {
         self.stop_searches();
         self.history.rest();
         // The line of shell under it goes with it, stopped if it still runs.
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.shell = None;
-        }
+        self.shell = None;
     }
 
     /// The ticket for a search about to start, which makes it the latest: whichever search
@@ -217,7 +210,6 @@ impl Default for PaletteState {
             places: None,
             sections: crate::native::palette::SectionsState::default(),
             history: crate::native::palette::HistoryState::default(),
-            #[cfg(not(target_arch = "wasm32"))]
             shell: None,
         }
     }

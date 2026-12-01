@@ -8,7 +8,7 @@ use std::{
 use axum::{
     Extension, Json,
     extract::{
-        Path as AxumPath, Query, State, WebSocketUpgrade,
+        Path as AxumPath, State, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
     response::IntoResponse,
@@ -333,7 +333,6 @@ pub async fn terminal_socket(
     State(users): State<Users>,
     Extension(user): Extension<UserId>,
     upgrade: WebSocketUpgrade,
-    Query(stream): Query<TerminalStreamQuery>,
 ) -> Result<impl IntoResponse, AppError> {
     crate::api::with_session(&state, &session_id, |_| Ok(()))?;
     let session = state
@@ -342,17 +341,10 @@ pub async fn terminal_socket(
         .ok_or_else(|| AppError(anyhow::anyhow!("unknown terminal {terminal_id}")))?;
 
     Ok(upgrade.on_upgrade(move |socket| async move {
-        if let Err(error) = attach_terminal(socket, session, users, user, stream).await {
+        if let Err(error) = attach_terminal(socket, session, users, user).await {
             eprintln!("[moon] terminal attachment ended: {error}");
         }
     }))
-}
-
-#[derive(Default, serde::Deserialize)]
-pub struct TerminalStreamQuery {
-    #[serde(default)]
-    moon_terminal_stream: bool,
-    moon_terminal_cursor: Option<u64>,
 }
 
 async fn attach_terminal(
@@ -360,65 +352,33 @@ async fn attach_terminal(
     session: Arc<TerminalSession>,
     users: Users,
     user: UserId,
-    stream: TerminalStreamQuery,
 ) -> anyhow::Result<()> {
     // Subscribe before replaying so nothing written in between is lost.
     let mut output = session.output.subscribe();
     let mut exited = session.exited.subscribe();
     let mut kicks = users.kicks();
-    let replay = session
-        .scrollback
-        .lock()
-        .unwrap()
-        .attachment(if stream.moon_terminal_stream {
-            stream.moon_terminal_cursor
-        } else {
-            None
-        });
+    let replay = session.scrollback.lock().unwrap().attachment();
     let (mut socket_sender, mut socket_receiver) = socket.split();
-    let replay = match replay {
-        Ok(replay) => replay,
-        Err(error) => {
-            socket_sender.send(stream_error(&error)).await?;
-            return Ok(());
-        }
-    };
     let mut cursor = replay.sequence;
-    if stream.moon_terminal_stream || !replay.bytes.is_empty() {
+    if !replay.bytes.is_empty() {
         socket_sender
-            .send(output_message(&replay, stream.moon_terminal_stream))
+            .send(Message::Binary(replay.bytes.into()))
             .await?;
     }
-    let output_session = Arc::clone(&session);
     let mut pump_output = tokio::spawn(async move {
         loop {
             let chunk = match output.recv().await {
                 Ok(chunk) => chunk,
-                Err(broadcast::error::RecvError::Lagged(_)) if stream.moon_terminal_stream => {
-                    let resumed = output_session
-                        .scrollback
-                        .lock()
-                        .unwrap()
-                        .attachment(Some(cursor));
-                    match resumed {
-                        Ok(chunk) => chunk,
-                        Err(error) => {
-                            let _ = socket_sender.send(stream_error(&error)).await;
-                            return;
-                        }
-                    }
-                }
                 Err(broadcast::error::RecvError::Lagged(_)) => continue,
                 Err(broadcast::error::RecvError::Closed) => break,
             };
-            // A chunk pushed while replay was captured is already in that replay. This
-            // also skips queued broadcasts following recovery from a lagged receiver.
+            // A chunk pushed while the replay was captured is already in it.
             if chunk.sequence <= cursor {
                 continue;
             }
             cursor = chunk.sequence;
             if socket_sender
-                .send(output_message(&chunk, stream.moon_terminal_stream))
+                .send(Message::Binary(chunk.bytes.into()))
                 .await
                 .is_err()
             {
@@ -474,22 +434,4 @@ async fn attach_terminal(
 
     pump_output.abort();
     Ok(())
-}
-
-fn output_message(chunk: &super::output::OutputChunk, framed: bool) -> Message {
-    Message::Binary(
-        if framed {
-            crate::api::terminal_stream::encode(chunk.sequence, &chunk.bytes)
-        } else {
-            chunk.bytes.clone()
-        }
-        .into(),
-    )
-}
-fn stream_error(error: &anyhow::Error) -> Message {
-    Message::Text(
-        serde_json::json!({"terminal_error": error.to_string()})
-            .to_string()
-            .into(),
-    )
 }

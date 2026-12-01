@@ -190,7 +190,6 @@ impl App {
     /// `folder` is absolute and resolved, as the shell that asked named it. Only a window
     /// that reads this machine is asked - see [`crate::instances::window`] - so the folder is
     /// on the disk the backend reads.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn open_shell_in_folder(&mut self, folder: std::path::PathBuf) {
         let session_id = self.model.root_session_id.clone();
         self.spawn_shell(

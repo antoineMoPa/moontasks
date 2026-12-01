@@ -93,7 +93,6 @@ impl App {
 
     /// Offer the next quick task with the agent this one was started with - see
     /// [`crate::settings::Settings::quick_task_agent`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn remember_quick_task_agent(&mut self, agent: crate::api::AgentKind) {
         self.change_settings(SettingsChange::SelectQuickTaskAgent(agent));
     }

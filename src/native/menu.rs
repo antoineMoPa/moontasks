@@ -1,16 +1,15 @@
 //! Application menu - builds the app's menus and reports which item was picked.
 //!
 //! On macOS the menu bar belongs to the system, not to the window, so it is built with the
-//! platform API. In a browser the system's bar is the browser's, so the window draws the
-//! same menus along the top of its page itself - see [`bar`] - and so does a window that is
-//! its machine's desktop, `moon desktop`, where there is no system to have a bar. Everywhere
+//! platform API. A window that is its machine's desktop, `moon desktop`, has no system to have
+//! a bar, so it draws the same menus along its top itself - see [`bar`]. Everywhere
 //! else there is no system-wide bar to put these in, and the same actions are reached from
 //! the command palette - which is also where macOS users can find them, so nothing lives
 //! only in the menu.
 
-#[cfg(any(target_arch = "wasm32", target_os = "linux", test))]
+#[cfg(any(target_os = "linux", test))]
 mod applications;
-#[cfg(any(target_arch = "wasm32", target_os = "linux", test))]
+#[cfg(any(target_os = "linux", test))]
 pub(crate) mod bar;
 
 /// Something the menu asked for.
@@ -19,10 +18,8 @@ pub(crate) enum MenuAction {
     ToggleTheme,
     OpenCommandPalette,
     /// Ask the OS which file of the repo to open for editing.
-    #[cfg(not(target_arch = "wasm32"))]
     OpenFile,
     /// Open an empty tab with no name, which its first save asks for.
-    #[cfg(not(target_arch = "wasm32"))]
     NewFile,
     /// Open the palette on the file finder, where what is typed is a file name.
     FindFile,
@@ -31,9 +28,6 @@ pub(crate) enum MenuAction {
     SearchContent,
     NewTab,
     CloseTab,
-    /// Bring this tab to the front of its frame.
-    #[cfg(target_arch = "wasm32")]
-    FocusTab(egui_frames::PaneId),
     /// The submodule hub: every submodule of the repo, and the changed ones' reviews.
     OpenSubmodules,
     /// Bring this window's own review forward, opening it if it is not open.
@@ -47,25 +41,18 @@ pub(crate) enum MenuAction {
     /// Open what the board's agents have posted to each other - the palette's `wire` command,
     /// as a menu item.
     OpenWire,
-    #[cfg(target_arch = "wasm32")]
-    ShowWebAccount,
     /// Start an application - an item of `moon › Applications`, by its place in the lists
     /// the menu was drawn from.
-    #[cfg(any(target_arch = "wasm32", target_os = "linux", test))]
+    #[cfg(any(target_os = "linux", test))]
     StartApplication(crate::native::applications_offered::ApplicationPlace),
     /// Ask the server again which applications it has installed - the bar's `moon` menu,
     /// being opened.
-    #[cfg(any(target_arch = "wasm32", target_os = "linux", test))]
+    #[cfg(any(target_os = "linux", test))]
     ListApplications,
-    /// This window's repo in a browser - the palette's `open in web` command, as a menu item.
-    #[cfg(not(target_arch = "wasm32"))]
-    OpenInWeb,
     /// A new pass key to this window's server, on the clipboard - the palette's
     /// `generate pass key` command, as a menu item.
-    #[cfg(not(target_arch = "wasm32"))]
     GeneratePassKey,
     /// Who is in this machine's server, to kick out - the `users` extension, as a menu item.
-    #[cfg(not(target_arch = "wasm32"))]
     OpenUsers,
     /// Run one of a target's commands in a shell.
     RunProject {
@@ -79,19 +66,15 @@ pub(crate) enum MenuAction {
     /// Put this window's project down and go back to its launch screen, to open another.
     SwitchProject,
     /// Open another window of one of the three programs, on its launch screen.
-    #[cfg(not(target_arch = "wasm32"))]
     NewWindow(crate::cli::Frame),
     /// Start this program again on the repo this window is on, and close this window.
-    #[cfg(not(target_arch = "wasm32"))]
     RestartWindow,
-    #[cfg(not(target_arch = "wasm32"))]
     InstallLaunchers,
     /// Take the installed executable and its launchers off this machine.
-    #[cfg(not(target_arch = "wasm32"))]
     UninstallMoon,
 }
 
-#[cfg(all(target_os = "macos", not(target_arch = "wasm32")))]
+#[cfg(target_os = "macos")]
 mod platform {
     use muda::{
         Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu,
@@ -146,7 +129,6 @@ mod platform {
         open_tasks: MenuId,
         open_work_log: MenuId,
         open_wire: MenuId,
-        open_in_web: MenuId,
         generate_pass_key: MenuId,
         open_users: MenuId,
         open_submodules: MenuId,
@@ -350,7 +332,6 @@ mod platform {
             let open_work_log = MenuItem::new("Work Log", true, None);
             // Unbound as well: it is read now and then, not lived in.
             let open_wire = MenuItem::new("Wire", true, None);
-            let open_in_web = MenuItem::new("Open in Web", true, None);
             let generate_pass_key = MenuItem::new("Generate Pass Key", true, None);
             let open_users = MenuItem::new("Users", true, None);
             let tools_menu = Submenu::new("Tools", true);
@@ -362,7 +343,6 @@ mod platform {
                     &open_wire,
                     &open_submodules,
                     &PredefinedMenuItem::separator(),
-                    &open_in_web,
                     &generate_pass_key,
                     &open_users,
                 ])
@@ -412,7 +392,6 @@ mod platform {
                 open_tasks: open_tasks.id().clone(),
                 open_work_log: open_work_log.id().clone(),
                 open_wire: open_wire.id().clone(),
-                open_in_web: open_in_web.id().clone(),
                 generate_pass_key: generate_pass_key.id().clone(),
                 open_users: open_users.id().clone(),
                 open_submodules: open_submodules.id().clone(),
@@ -498,8 +477,6 @@ mod platform {
                     MenuAction::OpenWorkLog
                 } else if event.id == self.open_wire {
                     MenuAction::OpenWire
-                } else if event.id == self.open_in_web {
-                    MenuAction::OpenInWeb
                 } else if event.id == self.generate_pass_key {
                     MenuAction::GeneratePassKey
                 } else if event.id == self.open_users {
@@ -543,7 +520,7 @@ mod platform {
     }
 }
 
-#[cfg(all(not(target_os = "macos"), not(target_arch = "wasm32")))]
+#[cfg(not(target_os = "macos"))]
 mod platform {
     use super::MenuAction;
 
@@ -568,5 +545,4 @@ mod platform {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use platform::NativeMenu;

@@ -15,23 +15,14 @@
 //! The window asks the server which visualizations its terminals have announced, and opens
 //! each in a pane - see `crate::native::visualizations`.
 
-// Finding and serving visualizations is the server's: the window in a browser only lists and
-// shows what the server has found.
-#[cfg(not(target_arch = "wasm32"))]
 pub mod codex_launch;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod directives;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod on_tasks;
-#[cfg(not(target_arch = "wasm32"))]
 mod open_files;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod page;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod rollout;
 
 use std::path::Path;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -74,7 +65,6 @@ pub fn title_of(fragment_path: &Path) -> String {
 
 /// Where Codex keeps its sessions and visualizations: `$CODEX_HOME`, else `~/.codex` - how
 /// Codex itself finds it.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn codex_home() -> PathBuf {
     match std::env::var_os("CODEX_HOME") {
         Some(codex_home) if !codex_home.is_empty() => PathBuf::from(codex_home),
@@ -86,14 +76,12 @@ pub fn codex_home() -> PathBuf {
 
 /// Where the Codex of the Unix user with this home keeps them. A person's Codex is started
 /// without the server's `CODEX_HOME`, so it is always the one in their home.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn codex_home_in(home: &Path) -> PathBuf {
     home.join(".codex")
 }
 
 /// Where the Codex of whoever owns this home keeps them: a run's Codex is its owner's - see
 /// [`crate::agent_sessions::AgentHome`].
-#[cfg(not(target_arch = "wasm32"))]
 pub fn codex_home_of(home: &crate::agent_sessions::AgentHome) -> PathBuf {
     use crate::agent_sessions::AgentHome;
     match home {

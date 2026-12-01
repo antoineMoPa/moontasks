@@ -20,25 +20,12 @@ use crate::{
         app::App,
         model::Stage,
         panes::{Pane, PaneKind},
-        theme,
     },
 };
 
 /// The narrowest a frame may be left at by opening a shell beside it. Below this, the shell
 /// joins a frame's tabs instead of taking a column of its own.
 const MIN_COLUMN_WIDTH: f32 = 320.0;
-
-/// Narrower than this, a browser's window is a phone's: its tabs are listed in the menu rather
-/// than laid out in a strip.
-const PHONE_WIDTH: f32 = 600.0;
-
-/// Whether the window is a phone's: a browser's, and narrow.
-pub(crate) fn in_a_phone_window(ctx: &egui::Context) -> bool {
-    cfg!(target_arch = "wasm32") && ctx.content_rect().width() < PHONE_WIDTH
-}
-
-/// How tall the tab strip is in a phone's window, and so how big each of its controls is.
-pub(crate) const PHONE_TAB_HEIGHT: f32 = 30.0;
 
 /// A breath between the top of the window and the first frame's border. Frames are separated
 /// from each other by their dividers, so only the window's own top edge reads as cramped.
@@ -85,9 +72,7 @@ fn close_panes_this_moon_no_longer_has(stored: &mut Layout<Pane>) {
 /// The arrangement a run starts from: the shape the last one left behind, with this run's
 /// review in the frame whose tab strip is the app header.
 ///
-/// Native runs keep the stored geometry and populate it with this run's panes. Personal
-/// browser windows retain stable task/terminal panes and verified root-repository tabs.
-/// Their transient review session IDs are rebound after the new root session opens.
+/// The stored geometry is kept, and populated with this run's panes.
 pub(crate) fn arrangement_for(
     stored: Option<Layout<Pane>>,
     session_id: &str,
@@ -96,33 +81,7 @@ pub(crate) fn arrangement_for(
     let mut layout = match stored {
         Some(mut stored) if stored.is_coherent() => {
             close_panes_this_moon_no_longer_has(&mut stored);
-            #[cfg(not(target_arch = "wasm32"))]
             stored.take_panes();
-            #[cfg(target_arch = "wasm32")]
-            {
-                let ids: Vec<_> = stored.panes().map(|(id, _)| id).collect();
-                for id in ids {
-                    if let Some(
-                        Pane::Review {
-                            session_id: old, ..
-                        }
-                        | Pane::File {
-                            session_id: old, ..
-                        }
-                        | Pane::Commit { session_id: old },
-                    ) = stored.pane_mut(id)
-                    {
-                        if old.is_empty() {
-                            *old = session_id.to_string();
-                        } else {
-                            stored.close_pane(id);
-                        }
-                    }
-                }
-                if !stored.is_empty() {
-                    return stored;
-                }
-            }
             stored
         }
         _ => Layout::new(),
@@ -181,7 +140,7 @@ impl App {
         self.model.layout.drop_empty_frames();
         self.follow_front_tab(ui.ctx());
         self.follow_task_in_front();
-        self.stamp_tab_shortcuts(ui.ctx());
+        self.stamp_tab_shortcuts();
         *self.frames.style_mut() = self.palette_of().frames_style();
         // Over a scene the frames have no fill of their own - the panes carry theirs - so the
         // strip of tabs is the scene itself rather than a darker band laid over it.
@@ -193,25 +152,12 @@ impl App {
         // A new tab is a shell in the project, and the launch screen has none yet.
         self.frames
             .set_new_tab_button(matches!(self.model.stage, Stage::Ready));
-        if in_a_phone_window(ui.ctx()) {
-            // The hamburger at the top right lists the tabs, so the strip is just the one in
-            // front, big enough to read and to close with a thumb.
-            let style = self.frames.style_mut();
-            style.only_front_tab = true;
-            style.font = egui::FontId::proportional(theme::SMALL_SIZE + 4.0);
-            style.tab_height = PHONE_TAB_HEIGHT;
-            style.close_size = 20.0;
-        }
-
         // None under the traffic lights: the window has no title bar, so the strip's tabs are
         // lined up with them from the very top rather than hung a breath below.
-        #[cfg(not(target_arch = "wasm32"))]
         let top_inset = match cfg!(target_os = "macos") {
             true => 0.0,
             false => WORKSPACE_TOP_INSET,
         };
-        #[cfg(target_arch = "wasm32")]
-        let top_inset = WORKSPACE_TOP_INSET;
         ui.add_space(top_inset);
         self.model.columns_fit = holds_two_columns(ui.available_width());
 

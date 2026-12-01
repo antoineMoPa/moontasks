@@ -36,8 +36,6 @@ RELEASE_TARGETS = [
     "aarch64-apple-darwin",
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-gnu",
-    # The browser build of the window, which each executable embeds - see build.rs.
-    "wasm32-unknown-unknown",
 ]
 
 # A crate's files that are its license, by the start of their name.

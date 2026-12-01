@@ -1,17 +1,11 @@
-// The server's own state is kept apart from the wire types, which are all the window in a
-// browser compiles of this module.
+// The server's own state is kept apart from the wire types.
 pub mod image_formats;
-#[cfg(not(target_arch = "wasm32"))]
 mod server_state;
-#[cfg(not(target_arch = "wasm32"))]
 mod serving;
-pub mod terminal_stream;
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use server_state::*;
-#[cfg(not(target_arch = "wasm32"))]
 pub use serving::*;
 
 /// The port a server listens on unless told otherwise, and the one an address without a port
@@ -345,25 +339,10 @@ pub struct OpenSessionRequest {
     pub active_commit: Option<String>,
 }
 
-/// A pass key the server made for a window already let in - see `POST /api/pass-key`. Only a
-/// native window asks: a browser's has no Tools menu to hand one on from.
-#[cfg(not(target_arch = "wasm32"))]
+/// A pass key the server made for a window already let in - see `POST /api/pass-key`.
 #[derive(Serialize, Deserialize)]
 pub struct PassKeyMinted {
     pub pass_key: String,
-}
-
-/// What `POST /api/login-ticket` is asked: how long the ticket is to be good for.
-#[derive(Serialize, Deserialize)]
-pub struct LoginTicketRequest {
-    pub lifetime_seconds: u64,
-}
-
-/// A login ticket the server made for a window already let in, to open a browser with - see
-/// `POST /api/login-ticket`.
-#[derive(Serialize, Deserialize)]
-pub struct LoginTicketMinted {
-    pub ticket: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -543,7 +522,6 @@ pub struct SearchProgress<T> {
     pub done: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<T> SearchProgress<T> {
     /// A search that is over without having had anything to look for.
     pub fn nothing() -> Self {

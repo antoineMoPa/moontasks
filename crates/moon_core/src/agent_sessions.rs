@@ -10,28 +10,16 @@
 //! each person one is not the server's - see `homes`. The agent keeps its login there too,
 //! which is how a person is told they have none before they start a task - see `logins`.
 
-// Reading the agents' own files is the server's: the window in a browser is only told what
-// they hold.
-#[cfg(not(target_arch = "wasm32"))]
 mod homes;
-#[cfg(not(target_arch = "wasm32"))]
 mod logins;
-#[cfg(not(target_arch = "wasm32"))]
 mod on_disk;
-#[cfg(not(target_arch = "wasm32"))]
 mod open_now;
-#[cfg(not(target_arch = "wasm32"))]
 mod traces;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use homes::{AgentHome, person_who_started};
-#[cfg(not(target_arch = "wasm32"))]
 pub use logins::{agent_options_for, availability_for, availability_in};
-#[cfg(not(target_arch = "wasm32"))]
 pub use on_disk::list_for_session;
-#[cfg(not(target_arch = "wasm32"))]
 pub use open_now::OpenSessions;
-#[cfg(not(target_arch = "wasm32"))]
 pub use traces::read_session_trace;
 
 use serde::{Deserialize, Serialize};

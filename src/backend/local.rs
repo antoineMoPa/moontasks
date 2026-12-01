@@ -89,10 +89,6 @@ impl Backend for LocalBackend {
         Ok(crate::pass_keys::PassKeys::for_this_machine()?.generate())
     }
 
-    fn mint_login_ticket(&self, lifetime: std::time::Duration) -> Result<String> {
-        Ok(crate::pass_keys::PassKeys::for_this_machine()?.login_ticket(lifetime))
-    }
-
     fn open_session(&self, request: OpenSessionRequest) -> Result<SessionOpened> {
         service::open_session(&self.state, request)
     }
@@ -579,13 +575,6 @@ impl Backend for LocalBackend {
 
     fn tell_terminal(&self, terminal_id: &str, line: &str) -> Result<()> {
         self.state.terminals.tell(terminal_id, line)
-    }
-
-    fn hold_a_shell_for_another_moon(
-        &self,
-        terminal_id: &str,
-    ) -> Result<crate::instances::attach::HeldShell> {
-        crate::instances::attach::hold_a_shell_of(&self.state.terminals, terminal_id)
     }
 
     fn terminal_shown(&self, terminal_id: &str, wanted: crate::terminal::Shown) -> Result<String> {

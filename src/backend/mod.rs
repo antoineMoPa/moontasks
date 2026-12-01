@@ -4,8 +4,6 @@
 //! process, and [`remote::RemoteBackend`] reviews a repo on another machine over the HTTP
 //! API its `serve` answers. Only this trait knows which one is in play.
 
-// Reviewing a repo in this process is the server's own work, which a browser has none of.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod local;
 pub(crate) mod remote;
 #[cfg(all(test, target_os = "linux"))]
@@ -41,16 +39,12 @@ use crate::{
 /// Who a search reports to while it runs. Told what it has found every time that changes,
 /// and asked on every tick whether anyone still wants it - a search whose query has been
 /// typed over is stopped where it is.
-///
-/// Here rather than beside the searches in `crate::search`, which are the server's: a window
-/// in a browser listens to a search all the same.
 pub(crate) trait SearchListener<T> {
     fn wanted(&mut self) -> bool;
     fn found(&mut self, progress: SearchProgress<T>);
 }
 
 /// How a window reaches a server on another machine - see [`Backend::connect_target`].
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ConnectTarget {
     /// The full address rather than [`Backend::describe`]'s label: that one has its scheme
@@ -71,12 +65,6 @@ pub(crate) struct Socket {
 /// The way to send a text message up a [`Socket`].
 pub(crate) trait Say: Send + Sync {
     fn say(&self, text: String) -> Result<()>;
-
-    /// A persistent failure of this attachment, if the stream needs reconnecting.
-    #[cfg(target_arch = "wasm32")]
-    fn connection_error(&self) -> Option<String> {
-        None
-    }
 }
 
 /// on worker threads - a remote backend is a network round-trip.
@@ -91,22 +79,12 @@ pub(crate) trait Backend: Send + Sync + 'static {
     /// What another window would have to be given to reach the same repos: `--remote`, and
     /// the pass key it is let in with. `None` for a backend that reads this machine, which
     /// needs neither.
-    ///
-    /// Only asked by a window starting another, which a browser's never does.
-    #[cfg(not(target_arch = "wasm32"))]
     fn connect_target(&self) -> Option<ConnectTarget>;
 
     /// A new pass key for the server this window reads through, for the window to hand on -
     /// see [`crate::pass_keys`]. Made here for a window of this machine, whose server's secret
     /// is this machine's, and asked of the far side for one reading another.
-    #[cfg(not(target_arch = "wasm32"))]
     fn mint_pass_key(&self) -> Result<String>;
-
-    /// A login ticket for the server this window reads through, good for `lifetime` and one
-    /// login, to open a browser with - see `crate::pass_keys`. Made here for a window of this
-    /// machine, whose server's secret is this machine's, and asked of the far side for one
-    /// reading another.
-    fn mint_login_ticket(&self, lifetime: std::time::Duration) -> Result<String>;
 
     fn open_session(&self, request: OpenSessionRequest) -> Result<SessionOpened>;
     fn session_state(&self, session_id: &str) -> Result<SessionPayload>;
@@ -186,9 +164,7 @@ pub(crate) trait Backend: Send + Sync + 'static {
     /// Give a file anywhere on that disk a session to be read and written through - see
     /// [`crate::api::folders::FilePlaced`]. The path is absolute.
     ///
-    /// Only asked for a file `moon open` named or File › Open picked, and a browser's window
-    /// has neither yet.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Only asked for a file `moon open` named or File › Open picked.
     fn place_file(&self, path: &str) -> Result<crate::api::folders::FilePlaced>;
 
     fn set_comment(&self, session_id: &str, request: CommentRequest) -> Result<()>;
@@ -411,29 +387,17 @@ pub(crate) trait Backend: Send + Sync + 'static {
     /// the shell it runs in: what an extension asks for when what it has to show is a program
     /// of its own - `docker logs -f`, a shell inside a container. Attached with
     /// [`Backend::attach_terminal`], like any other. Logging in to an agent asks too - see
-    /// `crate::native::agent_logins` - which a browser's window does as well.
+    /// `crate::native::agent_logins`.
     fn run_in_shell(&self, session_id: &str, command: &str) -> Result<String>;
-    /// Type a line into one of this moon's shells and send it, once nothing there is in the
-    /// way - see `told` in [`crate::terminal`]. Answers once the line is waiting its turn. For
-    /// a line that arrived over the window's own socket, which a browser's window has none
-    /// of; a backend whose shells are on another machine is never asked, and refuses.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Type a line into one of this moon's shells and send it, once nothing there is in the way
+    /// - see `told` in [`crate::terminal`]. Answers once the line is waiting its turn. For a
+    /// line that arrived over the window's own socket; a backend whose shells are on another
+    /// machine is never asked, and refuses.
     fn tell_terminal(&self, terminal_id: &str, line: &str) -> Result<()>;
     /// What one of this moon's shells is showing, read as text - see `shown` in
     /// [`crate::terminal`]. Asked over the window's own socket, as [`Backend::tell_terminal`]
     /// is, and refused the same way by a backend whose shells are on another machine.
-    #[cfg(not(target_arch = "wasm32"))]
     fn terminal_shown(&self, terminal_id: &str, wanted: crate::terminal::Shown) -> Result<String>;
-    /// One of this moon's shells, for another moon on this machine to attach to - see
-    /// [`crate::instances::attach`]. Refused by a backend whose shells are on another machine:
-    /// it is this machine's moons that attach.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn hold_a_shell_for_another_moon(
-        &self,
-        _terminal_id: &str,
-    ) -> Result<crate::instances::attach::HeldShell> {
-        anyhow::bail!("this window's shells are on another machine")
-    }
     fn list_terminals(&self, session_id: &str) -> Result<Vec<String>>;
     /// The shells with something running in them right now, as opposed to the ones sitting at
     /// a prompt. This is what quitting would interrupt, and so what the window warns about.
@@ -463,7 +427,6 @@ pub(crate) trait Backend: Send + Sync + 'static {
     ) -> Result<crate::agent_conversation::AgentConversation>;
     /// The link minerve's own view draws the Minerve in a shell through, for one started for a
     /// view - see `crate::native::minerve_pane`. Only a window on this machine has one.
-    #[cfg(not(target_arch = "wasm32"))]
     /// With the link comes the line a task's run opens with, for the first view's box.
     fn minerve_link(&self, _terminal_id: &str) -> Option<(minerve_gui::Link, Option<String>)> {
         None
@@ -482,7 +445,7 @@ pub(crate) trait Backend: Send + Sync + 'static {
 
     /// Start an application on the server's desktop, in the session's repo - and the
     /// desktop with it, when there was none. See `crate::display`. Only a server on another
-    /// machine, or behind a browser's page, is asked: its desktop is what a window there
+    /// machine is asked: its desktop is what a window there
     /// cannot be looked at for.
     fn start_application(
         &self,

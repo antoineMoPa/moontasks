@@ -8,8 +8,7 @@ use egui::{RichText, Ui};
 
 use crate::native::{app::App, board::tags, theme::UI_SIZE};
 
-/// The board task's id, as `moontasks::store` has it - named here since that module is not
-/// built for the browser, which draws this header too.
+/// The board task's id, as `moontasks::store` has it.
 const BOARD_TASK_ID: &str = "board-task";
 
 /// Draw the header of `task_id`, if the board has read that task. The board's own answer is

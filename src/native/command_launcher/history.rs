@@ -15,10 +15,9 @@
 //! line over and over.
 
 /// How many commands are kept. The oldest go first.
-#[cfg(not(target_arch = "wasm32"))]
 const COMMANDS_KEPT: usize = 1000;
 
-#[cfg(not(any(test, target_arch = "wasm32")))]
+#[cfg(not(test))]
 const FILE_NAME: &str = "launched_commands";
 
 /// The commands that can be brought back, oldest first, each of them once.
@@ -50,7 +49,6 @@ impl History {
     }
 
     /// The history with one more command started: at the newest end, and nowhere else.
-    #[cfg(not(target_arch = "wasm32"))]
     fn with_started(mut self, command: &str) -> Self {
         assert!(
             !command.contains('\n'),
@@ -65,7 +63,6 @@ impl History {
 
     /// This history with `older` commands under it, each command once and where it was last
     /// run: one in both is the one here.
-    #[cfg(not(target_arch = "wasm32"))]
     fn over(self, older: Vec<String>) -> Self {
         let mut seen = std::collections::HashSet::new();
         let mut commands: Vec<String> = older
@@ -78,7 +75,6 @@ impl History {
         Self { commands }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn parsed(text: &str) -> Self {
         Self {
             commands: text
@@ -90,7 +86,6 @@ impl History {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod on_disk {
     use std::path::{Path, PathBuf};
 
@@ -145,18 +140,6 @@ mod on_disk {
             std::fs::rename(&written, &path)
                 .with_context(|| format!("failed to replace {}", path.display()))
         }
-    }
-}
-
-/// A window in a browser starts nothing, so it has nothing to remember.
-#[cfg(target_arch = "wasm32")]
-impl History {
-    pub(crate) fn read() -> anyhow::Result<Self> {
-        Ok(Self::default())
-    }
-
-    pub(crate) fn record(_command: &str) -> anyhow::Result<()> {
-        Ok(())
     }
 }
 

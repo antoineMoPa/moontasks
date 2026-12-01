@@ -1,5 +1,5 @@
 //! Persistent people, identified by GitHub, over the server's short-lived admissions.
-//! Projects and tasks remain shared; profiles own credentials and the automatically saved browser layout.
+//! Projects and tasks remain shared; profiles own credentials.
 mod github;
 mod routes;
 
@@ -53,10 +53,6 @@ struct Account {
     /// renamed on GitHub keeps its user and its home.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     unix_user: Option<String>,
-    #[serde(default)]
-    layout: Option<Layout>,
-    #[serde(default, skip_serializing)]
-    windows: HashMap<String, Layout>,
 }
 
 impl Account {
@@ -66,34 +62,18 @@ impl Account {
     }
 }
 
-pub(super) use crate::api::profiles::{Layout, ProfileView};
+pub(super) use crate::api::profiles::ProfileView;
 
 impl Profiles {
     pub(crate) fn kept_at(secret: &Path) -> Result<Self> {
         let path = secret.with_extension("profiles.json");
-        let mut inner: Stored = match fs::read(&path) {
+        let inner: Stored = match fs::read(&path) {
             Ok(bytes) => {
                 serde_json::from_slice(&bytes).context("could not read remote profiles")?
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Stored::default(),
             Err(e) => return Err(e.into()),
         };
-        for account in inner.accounts.values_mut() {
-            if account.layout.is_none() {
-                let mut old: Vec<_> = account.windows.drain().collect();
-                old.sort_by(|(a, x), (b, y)| {
-                    let rank = |id: &str, layout: &Layout| {
-                        (
-                            layout.layout.as_ref().is_none_or(|s| s.trim().is_empty()),
-                            !matches!(id, "default" | "current"),
-                        )
-                    };
-                    rank(a, x).cmp(&rank(b, y)).then(a.cmp(b))
-                });
-                account.layout = old.into_iter().next().map(|(_, layout)| layout);
-            }
-            account.windows.clear();
-        }
         #[cfg(unix)]
         if path.exists() {
             use std::os::unix::fs::PermissionsExt;
@@ -197,7 +177,6 @@ impl Profiles {
                 .map(|a| a.login.clone()),
             unix_user: account.as_ref().and_then(|a| a.unix_user.clone()),
             sign_in_required: each_person_has_a_unix_user,
-            layout: account.and_then(|a| a.layout),
             device_flow: github::client_id().is_some(),
         }
     }
@@ -347,7 +326,6 @@ impl Profiles {
     fn record(&self, user: &UserId, mut account: Account) -> Result<()> {
         self.change(|inner| {
             if let Some(previous) = inner.accounts.get(&account.id) {
-                account.layout = previous.layout.clone();
                 if account.unix_user.is_none() {
                     account.unix_user = previous.unix_user.clone();
                 }

@@ -8,7 +8,7 @@
 //!
 //! The file is the server's: it sits on the machine the repos are on, and every window reads
 //! and changes it through its backend - see [`Backend::settings`](crate::backend::Backend).
-//! A `--remote` window, or the window in a browser, is someone at another machine working on
+//! A `--remote` window is someone at another machine working on
 //! this one's repos, so it gets this machine's recent projects, agent and workspace colors
 //! rather than starting blank. What it is not is the viewer's own: two machines each serving
 //! a window keep two files.
@@ -18,21 +18,16 @@
 //! the copy it read when it opened, cannot write back each other's changes.
 
 use std::collections::BTreeMap;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
-#[cfg(not(target_arch = "wasm32"))]
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::{api::AgentKind, harnesses::Harness};
 
-#[cfg(not(target_arch = "wasm32"))]
 const SETTINGS_DIR_NAME: &str = ".moontasks";
 /// What it was called before moon was moontasks - see [`move_the_old_home_folder`].
-#[cfg(not(target_arch = "wasm32"))]
 const OLD_SETTINGS_DIR_NAME: &str = ".moonreview";
-#[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(feature = "test-support", allow(dead_code))]
 const SETTINGS_FILE_NAME: &str = "settings.json";
 
@@ -82,10 +77,6 @@ pub struct Settings {
     /// [`crate::harnesses`]. Left out of the file while there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub harnesses: Vec<Harness>,
-    /// The projects the window's spaces were on when they last changed, so the next launch
-    /// opens them again - see `App::restore_workspace`.
-    #[serde(default)]
-    pub workspace_projects: WorkspaceProjects,
     /// The scene each project's task board is painted over, by the project's path - see
     /// [`BackgroundScene`]. Like the workspace color, it is the person's way of telling their
     /// projects apart, so it is kept here rather than in the repo. A project that is not in the
@@ -103,17 +94,6 @@ pub struct Settings {
     /// saved - a project's scene, say - the next time it changed anything.
     #[serde(flatten)]
     pub other: BTreeMap<String, serde_json::Value>,
-}
-
-/// The projects a window's spaces hold, kept so a relaunch puts them back. Only the window
-/// writes it, and it is written whole each time the spaces change.
-#[derive(Clone, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
-pub struct WorkspaceProjects {
-    /// The project of each space in list order: `None` for a space with no project, which is
-    /// one nobody has been to or one on its launch screen.
-    pub spaces: Vec<Option<String>>,
-    /// Where in the list the space in front was.
-    pub front: usize,
 }
 
 /// A program with windows, as the person wrote it for the `moon` menu.
@@ -141,7 +121,6 @@ pub enum SettingsChange {
         model: Option<String>,
     },
     SelectQuickTaskAgent(AgentKind),
-    SaveWorkspaceProjects(WorkspaceProjects),
     /// The scene a project's board is painted over, `None` for the plain board.
     SetBackground {
         project_path: String,
@@ -216,11 +195,6 @@ impl Settings {
                 let before = self.harnesses.len();
                 self.harnesses.retain(|harness| harness.name != name);
                 self.harnesses.len() != before
-            }
-            SettingsChange::SaveWorkspaceProjects(projects) => {
-                let changed = self.workspace_projects != projects;
-                self.workspace_projects = projects;
-                changed
             }
         }
     }
@@ -328,7 +302,6 @@ impl Settings {
 
 /// `~/.moontasks`: where everything that is the person's rather than a repo's is kept - this
 /// file, and the extensions they write (see [`crate::extensions`]).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn moontasks_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
@@ -338,7 +311,6 @@ pub fn moontasks_dir() -> Option<PathBuf> {
 
 /// Moves `~/.moonreview` (its name before moon was moontasks) to `~/.moontasks`, once: when the old one is there and the new one is
 /// not. A window of an older moon still running writes to the old one again; that is left be.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn move_the_old_home_folder() {
     let Some(new) = moontasks_dir() else { return };
     let old = new.with_file_name(OLD_SETTINGS_DIR_NAME);
@@ -353,7 +325,6 @@ pub fn move_the_old_home_folder() {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(feature = "test-support", allow(dead_code))]
 fn home_settings_path() -> Option<PathBuf> {
     Some(moontasks_dir()?.join(SETTINGS_FILE_NAME))
@@ -365,7 +336,6 @@ fn home_settings_path() -> Option<PathBuf> {
 /// window, and the real window saves the selector as it goes: that must never land in the
 /// home directory of whoever is running them, and one test's saved agent must not turn up in
 /// the next test's window.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn path() -> Option<PathBuf> {
     #[cfg(any(test, feature = "test-support"))]
     {
@@ -405,7 +375,6 @@ pub fn test_scratch_file(kept: &str) -> PathBuf {
 /// Nothing stored yet is the ordinary case on a first run. A file that cannot be parsed is a
 /// file someone has been editing: it is reported and then ignored, because starting with the
 /// defaults is a far better outcome than refusing to start.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn load() -> Settings {
     let Some(path) = path() else {
         return Settings::default();
@@ -427,11 +396,9 @@ pub fn store(settings: &Settings) -> Result<()> {
 
 /// Held across each change the server makes, so two windows changing the file at once each
 /// read what the other wrote.
-#[cfg(not(target_arch = "wasm32"))]
 static CHANGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The settings as the server serves them to a window - see [`load`].
-#[cfg(not(target_arch = "wasm32"))]
 pub fn served(state: &crate::api::AppState) -> Settings {
     let Some(path) = &state.settings_path else {
         return Settings::default();
@@ -447,7 +414,6 @@ pub fn served(state: &crate::api::AppState) -> Settings {
 ///
 /// A file that cannot be parsed is refused here rather than read as the defaults, which
 /// would write back a file with everything but this change gone.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn change(state: &crate::api::AppState, change: SettingsChange) -> Result<()> {
     let path = state
         .settings_path
@@ -462,7 +428,6 @@ pub fn change(state: &crate::api::AppState, change: SettingsChange) -> Result<()
 }
 
 /// No file yet reads as the defaults; one that is there has to parse.
-#[cfg(not(target_arch = "wasm32"))]
 fn read_at(path: &std::path::Path) -> Result<Settings> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
@@ -476,7 +441,6 @@ fn read_at(path: &std::path::Path) -> Result<Settings> {
     serde_json::from_str(&text).with_context(|| format!("failed to parse {}", path.display()))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn write_at(path: &std::path::Path, settings: &Settings) -> Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)
@@ -734,7 +698,6 @@ mod tests {
             agent_models: BTreeMap::new(),
             quick_task_agent: AgentKind::Codex,
             harnesses: Vec::new(),
-            workspace_projects: WorkspaceProjects::default(),
             backgrounds: BTreeMap::new(),
             theme: None,
             other: BTreeMap::new(),
@@ -743,27 +706,8 @@ mod tests {
 
         assert_eq!(
             encoded,
-            r#"{"selected_agent":"claude","recent_projects":[],"workspace_colors":{},"applications":[],"agent_models":{},"quick_task_agent":"codex","workspace_projects":{"spaces":[],"front":0},"backgrounds":{}}"#
+            r#"{"selected_agent":"claude","recent_projects":[],"workspace_colors":{},"applications":[],"agent_models":{},"quick_task_agent":"codex","backgrounds":{}}"#
         );
-    }
-
-    #[test]
-    fn saved_workspace_projects_read_back_by_space() {
-        let mut settings = Settings::default();
-        let projects = WorkspaceProjects {
-            spaces: vec![
-                Some("/repos/front".into()),
-                None,
-                Some("/repos/back".into()),
-            ],
-            front: 2,
-        };
-        assert!(settings.apply(SettingsChange::SaveWorkspaceProjects(projects.clone())));
-        assert!(!settings.apply(SettingsChange::SaveWorkspaceProjects(projects.clone())));
-
-        let encoded = serde_json::to_string(&settings).expect("expected json");
-        let read_back: Settings = serde_json::from_str(&encoded).expect("expected settings");
-        assert_eq!(read_back.workspace_projects, projects);
     }
 
     #[test]

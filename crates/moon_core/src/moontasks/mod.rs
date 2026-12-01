@@ -4,7 +4,6 @@
 //! do to it.
 
 // The day a card made ahead of time shows up on, which the server reads the board against.
-#[cfg(not(target_arch = "wasm32"))]
 pub mod appears_on;
 pub mod column_sort;
 // What the board starts by itself: column hooks and schedules.
@@ -14,25 +13,19 @@ pub mod review_request;
 pub mod reviews;
 pub mod sub_tasks;
 // The board's folder is read and written by the server - see `store`.
-#[cfg(not(target_arch = "wasm32"))]
 pub mod service;
 pub mod store;
-// How the server starts a task's agents and what it tells them, which a window in a browser
-// only ever asks it to do.
-#[cfg(not(target_arch = "wasm32"))]
+// How the server starts a task's agents and what it tells them.
 mod task_processes;
 // What the agents of a board tell each other, from their shells: posted by a command, and
 // kept and delivered by the server and its window.
-#[cfg(not(target_arch = "wasm32"))]
 pub mod wire;
 
 use serde::{Deserialize, Serialize};
 
 use crate::{api::AgentKind, commit_suggestion::CommitSuggestion};
-#[cfg(not(target_arch = "wasm32"))]
 pub use reviews::REVIEWS_BRIEF_FILE_NAME;
 pub use store::{BoardColumn, ColumnEnd, ColumnId, ColumnSort, TaskResourceKind};
-#[cfg(not(target_arch = "wasm32"))]
 pub use task_processes::*;
 
 /// One task, as the board draws it.
@@ -317,13 +310,11 @@ pub struct CreateTaskRequest {
 }
 
 // Read by the server's routes only: a remote window writes this and the next as `json!`.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Serialize, Deserialize)]
 pub struct TaskTitleRequest {
     pub title: String,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Serialize, Deserialize)]
 pub struct TaskRemoteTrackerRequest {
     pub url: String,
@@ -331,7 +322,6 @@ pub struct TaskRemoteTrackerRequest {
 
 /// What a card is marked with, set whole rather than one tag at a time: the tag menu knows the
 /// list it wants when it closes, and sending that is one write instead of a diff.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Serialize, Deserialize)]
 pub struct TaskTagsRequest {
     pub tags: Vec<String>,

@@ -82,7 +82,7 @@ impl RemoteBackend {
         }
         admitted.error_for_status().map_err(remote_refusal)?;
         // A server that gives each person a Unix user refuses everything else until whoever
-        // holds this key has signed in with GitHub, which only its page in a browser does.
+        // holds this key has signed in with GitHub, which no window does.
         // Said once here, where the window would hear it from every request it went on to make.
         let about_me = client
             .get(format!("{base_url}/api/me"))
@@ -97,8 +97,8 @@ impl RemoteBackend {
                 .context("could not decode the response to GET /api/me")?;
             if profile.only_sign_in_is_offered() {
                 bail!(
-                    "{base_url} asks each person to sign in with GitHub, which only its page \
-                     in a browser does: use {base_url}/moon in place of this window"
+                    "{base_url} asks each person to sign in with GitHub, which moon has no window \
+                     for"
                 );
             }
         }

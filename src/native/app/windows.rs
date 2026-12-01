@@ -1,6 +1,5 @@
 //! The other processes of this program a window starts: another window, itself again, and
-//! the launchers the OS starts them from. None of it is compiled for the browser, whose window
-//! is a page and has no program on this machine to start.
+//! the launchers the OS starts them from.
 
 use web_time::Instant;
 

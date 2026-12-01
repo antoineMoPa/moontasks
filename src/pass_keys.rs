@@ -8,7 +8,7 @@
 //! A key is `<id>.<mac>`: sixteen random bytes, and their HMAC-SHA256 under a secret this
 //! machine keeps in `~/.moontasks/pass-key-secret`, both base64url without padding. Checking
 //! one is recomputing the MAC, so the server remembers nothing about the keys it has handed out:
-//! there can be any number, each window or browser holding its own. Taking every key back is
+//! there can be any number, each window holding its own. Taking every key back is
 //! making a new secret - `Tools › Users` does, through `POST /api/users/kick-all`, and the
 //! server that answers swaps to it as it goes - see `crate::server::users`. Any other server
 //! running on the old secret keeps its loaded copy until it is restarted. Taking one key back
@@ -16,19 +16,10 @@
 //! still admit them. The secret is the machine's rather than a repo's because one server serves
 //! every repo on the machine, and `.moontasks` may well be committed, which is no place for it.
 //!
-//! A pass key never travels in a URL or in a process's arguments: a browser is sent a login
-//! ticket instead - see [`tickets`] - and a window started through `open` is handed its key in
-//! a file - see [`handoff`].
+//! A pass key never travels in a URL: a window started through `open` is handed its key in a
+//! file - see [`handoff`].
 
-mod browser_sessions;
-mod expiring;
 pub(crate) mod handoff;
-mod tickets;
-
-pub(crate) use browser_sessions::BROWSER_SESSION_LIFETIME;
-pub(crate) use tickets::{
-    LONGEST_TICKET_LIFETIME, OPEN_IN_WEB_TICKET_LIFETIME, RedeemedTickets, SERVE_TICKET_LIFETIME,
-};
 
 use std::{
     fs,
@@ -86,8 +77,8 @@ impl PassKeys {
         Ok(Self { secret })
     }
 
-    /// The keys of a secret made afresh at `path`, over whatever was there: every key, ticket
-    /// and browser session of the old secret is refused from here on. The new secret is
+    /// The keys of a secret made afresh at `path`, over whatever was there: every key
+    /// of the old secret is refused from here on. The new secret is
     /// written whole to a file of its own and moved into place, so a reader never sees half of
     /// one.
     pub(crate) fn renewed_at(path: &Path) -> Result<Self> {
@@ -116,6 +107,7 @@ impl PassKeys {
     ///
     /// The MAC is compared in constant time, so how long a refusal takes says nothing about
     /// how close the guess was.
+    #[cfg(test)]
     pub(crate) fn admits(&self, key: &str) -> bool {
         self.admitted_key_id(key).is_some()
     }

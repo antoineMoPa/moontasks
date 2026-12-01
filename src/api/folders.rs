@@ -57,7 +57,6 @@ pub struct NewProjectFolderRequest {
 }
 
 /// The file to place - see [`FilePlaced`]. An absolute path of the server's disk.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Serialize, Deserialize)]
 pub struct PlaceFileRequest {
     pub path: String,
@@ -69,10 +68,6 @@ pub struct PlaceFileRequest {
 /// everything a tab does - reading, saving, asking a language server - goes by that pair. So a
 /// file of no project the window has open is given a session on the project it does sit in:
 /// the repo around it, or its own folder when it is in no repo, as `/etc/hostname` is.
-///
-/// Not in the browser's build: only [`crate::backend::Backend::place_file`] is answered
-/// with one.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct FilePlaced {
     pub session_id: String,

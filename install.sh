@@ -4,16 +4,12 @@ set -eu
 
 REPO="${MOONTASKS_REPO:-${MOONREVIEW_REPO:-antoineMoPa/moontasks}}"
 INSTALL_DIR="${MOONTASKS_INSTALL_DIR:-${MOONREVIEW_INSTALL_DIR:-$HOME/.local/bin}}"
-# What to install, from the first argument: `moon` with its windows, `tui` for a `moon` without
-# them, or `mux` for moon-mux.
+# What to install, from the first argument: `moon` with its windows, or `mux` for
+# moon-mux.
 FLAVOR="${1:-moon}"
 case "$FLAVOR" in
     moon)
         ARCHIVE_PREFIX="moontasks"
-        PROGRAM="moon"
-        ;;
-    tui)
-        ARCHIVE_PREFIX="moontasks-tui"
         PROGRAM="moon"
         ;;
     mux)
@@ -21,7 +17,7 @@ case "$FLAVOR" in
         PROGRAM="moon-mux"
         ;;
     *)
-        echo "moontasks installer: unknown flavor $FLAVOR (moon, tui or mux)" >&2
+        echo "moontasks installer: unknown flavor $FLAVOR (moon or mux)" >&2
         exit 1
         ;;
 esac
@@ -219,9 +215,6 @@ case "$FLAVOR" in
         echo "     moon review      — a review of the repo"
         echo "     moon shell       — a shell in the repo"
         echo "     moon open <file> — a file, in the window already open on it"
-        ;;
-    tui)
-        echo "Run: moon tui         — the task board, in this terminal"
         ;;
     mux)
         echo "Run: moon-mux         — shells in tabs and splits"

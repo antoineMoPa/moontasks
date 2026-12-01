@@ -39,7 +39,6 @@ const DOT_WIDTH: f32 = 7.0;
 
 /// The extensions of text documents that go to [`OPENER`] all the same: a page is attached to
 /// be seen in a browser, not read as markup.
-#[cfg(not(target_arch = "wasm32"))]
 const EXTENSIONS_FOR_OPENER: &[&str] = &["html", "htm"];
 
 /// Where a listed document is: a line naming an absolute path is that path, and any other is
@@ -69,9 +68,7 @@ pub(crate) fn draw_section(
 
 /// The button at the right of the Files heading, which opens the window's own file picker in
 /// the task's folder - the same folder browser as File > Open, so a file is picked from the
-/// list and opened the way the list opens one. A browser has no folder of the machine to
-/// browse, so there is no button.
-#[cfg(not(target_arch = "wasm32"))]
+/// list and opened the way the list opens one.
 fn open_folder_button(app: &mut App, ui: &mut Ui, task: &TaskView) {
     ui.with_layout(UiLayout::right_to_left(Align::Center), |ui| {
         let open = widgets::clickable(ui.small_button("open folder"))
@@ -81,9 +78,6 @@ fn open_folder_button(app: &mut App, ui: &mut Ui, task: &TaskView) {
         }
     });
 }
-
-#[cfg(target_arch = "wasm32")]
-fn open_folder_button(_app: &mut App, _ui: &mut Ui, _task: &TaskView) {}
 
 /// The list, one link a line. Nothing is drawn for a task with no documents. `card` is what a
 /// press on a link is claimed from, so on a card a click opens the document rather than
@@ -174,11 +168,9 @@ fn hand_to_opener(app: &mut App, path: PathBuf) {
 /// mistyped line is not asking for.
 ///
 /// The tab is asked for the way a shell's `moon edit` asks, so a document outside the board's
-/// repo - an absolute path to another project - opens in a session on its own project. A
-/// browser has no such asks, so there every document goes to [`OPENER`].
+/// repo - an absolute path to another project - opens in a session on its own project.
 pub(crate) fn open(app: &mut App, path: PathBuf) {
     // An error is a path that cannot be read as a file, which is no text for a tab either.
-    #[cfg(not(target_arch = "wasm32"))]
     if !goes_to_opener_by_name(&path)
         && matches!(crate::git::is_likely_binary_file(&path), Ok(false))
     {
@@ -194,7 +186,6 @@ pub(crate) fn open(app: &mut App, path: PathBuf) {
 }
 
 /// Whether `path` is named as one of [`EXTENSIONS_FOR_OPENER`].
-#[cfg(not(target_arch = "wasm32"))]
 fn goes_to_opener_by_name(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())

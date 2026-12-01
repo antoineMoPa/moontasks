@@ -19,7 +19,6 @@
 
 mod history;
 mod recall;
-#[cfg(not(target_arch = "wasm32"))]
 mod shell_history;
 
 use egui::{Key, Modifiers, RichText, Ui};
@@ -262,10 +261,7 @@ impl App {
                 format!("could not write `{command}` down as started: {error:#}"),
             );
         }
-        #[cfg(not(target_arch = "wasm32"))]
         let root = self.model.root_repo_path();
-        #[cfg(target_arch = "wasm32")]
-        let root = None;
         let for_apply = command.clone();
         self.tasks.spawn(
             move |_backend| run_detached(root.clone(), &command),
@@ -326,7 +322,6 @@ impl Finished {
 /// and waited for here, on a worker thread, collecting what it prints on either stream. The
 /// window is never waited on. What the shell itself says as it starts with no terminal to be
 /// interactive on goes nowhere: the streams are joined by the line, after that.
-#[cfg(not(target_arch = "wasm32"))]
 fn run_detached(root: Option<std::path::PathBuf>, command: &str) -> anyhow::Result<Finished> {
     use std::{
         os::unix::process::CommandExt,
@@ -349,12 +344,7 @@ fn run_detached(root: Option<std::path::PathBuf>, command: &str) -> anyhow::Resu
     })
 }
 
-#[cfg(target_arch = "wasm32")]
-fn run_detached(_root: Option<std::path::PathBuf>, _command: &str) -> anyhow::Result<Finished> {
-    anyhow::bail!("a window in a browser cannot start programs on the machine")
-}
-
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

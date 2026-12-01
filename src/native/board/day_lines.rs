@@ -54,7 +54,6 @@ impl LocalDay {
     /// The day a moment falls on, in this machine's zone. `localtime_r` rather than a date
     /// crate: the zone and its daylight-saving rules are the OS's to know, and a zone read
     /// once at startup would be wrong across the night the clocks change.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn of(unix: u64) -> Self {
         let time = unix as libc::time_t;
         // SAFETY: `libc::tm` is plain data - integers, and on macOS a pointer to a zone name
@@ -71,19 +70,6 @@ impl LocalDay {
             year: written.tm_year + 1900,
             month: (written.tm_mon + 1) as u32,
             day: written.tm_mday as u32,
-        }
-    }
-
-    /// The same in a browser, which knows the zone of the machine it runs on the way the OS
-    /// does: a `Date`'s local fields are read in it, rules and all.
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fn of(unix: u64) -> Self {
-        let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(unix as f64 * 1000.0));
-        Self {
-            year: date.get_full_year() as i32,
-            // `Date` counts January as 0.
-            month: date.get_month() + 1,
-            day: date.get_date(),
         }
     }
 
@@ -137,7 +123,6 @@ pub(super) fn cards_arrived_on(tasks: &[TaskView], column: &ColumnId, day: Local
 
 /// How many minutes into its day a moment is, on this machine's clock: 990 at half past four
 /// in the afternoon. From the OS for the reason [`LocalDay::of`] is.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn minutes_into_local_day(unix: u64) -> u32 {
     let time = unix as libc::time_t;
     // SAFETY: as in `LocalDay::of` - zeroes are a valid `libc::tm`.
@@ -149,13 +134,6 @@ pub(super) fn minutes_into_local_day(unix: u64) -> u32 {
         "localtime_r could not place {unix} in this machine's zone"
     );
     (written.tm_hour * 60 + written.tm_min) as u32
-}
-
-/// The same in a browser, on the clock of the machine it runs on.
-#[cfg(target_arch = "wasm32")]
-pub(super) fn minutes_into_local_day(unix: u64) -> u32 {
-    let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(unix as f64 * 1000.0));
-    date.get_hours() * 60 + date.get_minutes()
 }
 
 /// The walk down a column: which cards get a line above them, and what it says.

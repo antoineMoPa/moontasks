@@ -50,20 +50,6 @@ struct Shown<'a> {
     markdown: bool,
 }
 
-#[cfg(target_os = "macos")]
-impl Webviews {
-    /// Hide every webview, for a space that is being put down: the next frame is not drawn
-    /// from this space's panes, so nothing else would hide them.
-    pub(crate) fn hide_all(&mut self) {
-        for placed in self.views.values() {
-            placed
-                .view
-                .set_visible(false)
-                .expect("a webview can always be hidden");
-        }
-    }
-}
-
 #[cfg(test)]
 impl Webviews {
     /// Where a pane's webview was last given room, for the test that it leaves the header be.

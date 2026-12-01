@@ -1,6 +1,5 @@
-//! Terminal output - bounded history and exact incremental resume cursors.
+//! Terminal output - bounded history, each chunk numbered.
 use super::{SCROLLBACK_LIMIT, answered_queries};
-use anyhow::{Result, ensure};
 
 #[derive(Clone, Debug)]
 pub struct OutputChunk {
@@ -57,94 +56,12 @@ impl Scrollback {
         }
         replay
     }
-    pub fn attachment(&self, after: Option<u64>) -> Result<OutputChunk> {
-        let bytes = match after {
-            None => self.replay(),
-            Some(after) => {
-                ensure!(after <= self.sequence, "invalid terminal output cursor");
-                let oldest = self
-                    .chunks
-                    .first()
-                    .map_or(self.sequence + 1, |chunk| chunk.output.sequence);
-                ensure!(
-                    after >= oldest - 1,
-                    "Terminal output exceeded retained history while inactive. Reconnect to this shell."
-                );
-                // The existing emulator already consumed everything through `after`. Keep
-                // its parser/modes and deliver ALL remaining bytes, including queries a
-                // subscribed socket may never have delivered before the tab lost focus.
-                self.chunks
-                    .iter()
-                    .filter(|chunk| chunk.output.sequence > after)
-                    .flat_map(|chunk| chunk.output.bytes.iter().copied())
-                    .collect()
-            }
-        };
-        Ok(OutputChunk {
+    /// Everything kept, for a terminal attaching now: what it replays, and the number of the
+    /// last chunk in it.
+    pub fn attachment(&self) -> OutputChunk {
+        OutputChunk {
             sequence: self.sequence,
-            bytes,
-        })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn resume_is_incremental_and_keeps_unreceived_queries() {
-        let mut history = Scrollback::default();
-        let mode = history.push(b"\x1b[?1049h\x1b[?1h\x1b[?2004h", true);
-        history.push(b"new output\x1b[6n", true);
-        assert_eq!(
-            history.attachment(Some(mode.sequence)).unwrap().bytes,
-            b"new output\x1b[6n"
-        );
-        assert!(
-            !history
-                .attachment(None)
-                .unwrap()
-                .bytes
-                .ends_with(b"\x1b[6n")
-        );
-    }
-    #[test]
-    fn modes_evicted_before_cursor_are_not_reset_or_replayed() {
-        let mut history = Scrollback::default();
-        use libghostty_vt::{Terminal, TerminalOptions, terminal::Mode};
-        let mut emulator = Terminal::new(TerminalOptions {
-            cols: 80,
-            rows: 24,
-            max_scrollback: 100,
-        })
-        .unwrap();
-        let mode = history.push(b"\x1b[?1049h\x1b[?1h\x1b[?2004h", true);
-        emulator.vt_write(&mode.bytes);
-        let flood = history.push(&vec![b'x'; SCROLLBACK_LIMIT], true);
-        emulator.vt_write(&flood.bytes);
-        let cursor = flood.sequence;
-        history.push(b"delta", false);
-        emulator.vt_write(&history.attachment(Some(cursor)).unwrap().bytes);
-        for mode in [Mode::ALT_SCREEN_SAVE, Mode::DECCKM, Mode::BRACKETED_PASTE] {
-            assert!(
-                emulator.mode(mode).unwrap(),
-                "mode {mode:?} lost during resume"
-            );
+            bytes: self.replay(),
         }
-        assert_eq!(history.attachment(Some(cursor)).unwrap().bytes, b"delta");
-        assert_eq!(history.attachment(Some(cursor + 1)).unwrap().bytes, b"");
-    }
-    #[test]
-    fn missing_history_is_reported_instead_of_replaying_a_truncated_stream() {
-        let mut history = Scrollback::default();
-        let cursor = history.push(b"before pause", true).sequence;
-        history.push(&vec![b'x'; SCROLLBACK_LIMIT], false);
-        history.push(b"latest", false);
-        assert!(
-            history
-                .attachment(Some(cursor))
-                .unwrap_err()
-                .to_string()
-                .contains("retained history")
-        );
     }
 }

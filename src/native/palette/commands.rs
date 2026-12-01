@@ -151,25 +151,10 @@ pub(crate) fn commands_for(app: &App) -> Vec<Command> {
         action: CommandAction::OpenWire,
         shortcut: None,
     });
-    #[cfg(target_arch = "wasm32")]
-    commands.push(Command {
-        title: "account".to_string(),
-        description: "Manage your GitHub account".to_string(),
-        action: CommandAction::ShowWebAccount,
-        shortcut: None,
-    });
     commands.extend(application_commands(app));
-    #[cfg(not(target_arch = "wasm32"))]
-    commands.push(Command {
-        title: "open in web".to_string(),
-        description: "Open this repo in a browser, on the page moon serves at /moon".to_string(),
-        action: CommandAction::OpenInWeb,
-        shortcut: None,
-    });
-    #[cfg(not(target_arch = "wasm32"))]
     commands.push(Command {
         title: "generate pass key".to_string(),
-        description: "Copy a new key to this window's server, for a browser or another machine"
+        description: "Copy a new key to this window's server, for a window on another machine"
             .to_string(),
         action: CommandAction::GeneratePassKey,
         shortcut: None,
@@ -269,9 +254,7 @@ pub(crate) fn commands_for(app: &App) -> Vec<Command> {
         None,
     ));
     // Every extension, shipped or the person's own - read again each time, so one written a
-    // moment ago is offered without a restart. See `crate::extensions`. Not in a browser,
-    // where there is no machine of the project's for a script to run on.
-    #[cfg(not(target_arch = "wasm32"))]
+    // moment ago is offered without a restart. See `crate::extensions`.
     for extension in crate::extensions::all() {
         let name = extension.name;
         let opens = match extension.about.is_empty() {
@@ -384,28 +367,23 @@ pub(crate) fn commands_for(app: &App) -> Vec<Command> {
         });
     }
     // Picked with the window's picker, which browses the disk the repo is on wherever that
-    // is. A browser's window does not open a file by picking yet.
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        commands.push(Command {
-            title: "new file".to_string(),
-            description: "Open an empty file in a tab, to save later or not at all".to_string(),
-            action: CommandAction::NewFile,
-            shortcut: None,
-        });
-        commands.push(Command {
-            title: "open file".to_string(),
-            description: "Open a file in a tab, to read and edit".to_string(),
-            action: CommandAction::OpenFile,
-            shortcut: None,
-        });
-    }
+    // is.
+    commands.push(Command {
+        title: "new file".to_string(),
+        description: "Open an empty file in a tab, to save later or not at all".to_string(),
+        action: CommandAction::NewFile,
+        shortcut: None,
+    });
+    commands.push(Command {
+        title: "open file".to_string(),
+        description: "Open a file in a tab, to read and edit".to_string(),
+        action: CommandAction::OpenFile,
+        shortcut: None,
+    });
 
     // Another window of each frame, opening on its launch screen. The board, the review and
     // a shell are three windows rather than three panes when that is how you want them; on
-    // macOS these are in the Window menu as well. A browser's window is a page, with no
-    // program of its own to start.
-    #[cfg(not(target_arch = "wasm32"))]
+    // macOS these are in the Window menu as well.
     for frame in crate::cli::NEW_WINDOW_FRAMES {
         commands.push(Command {
             title: format!("new {} window", frame.command()),
@@ -422,9 +400,7 @@ pub(crate) fn commands_for(app: &App) -> Vec<Command> {
     }
 
     // Starting again is how a window picks up a rebuilt executable: the one it is running is
-    // the one it started with. On macOS this is the Window menu's Restart. A browser's window
-    // runs no executable of its own.
-    #[cfg(not(target_arch = "wasm32"))]
+    // the one it started with. On macOS this is the Window menu's Restart.
     commands.push(Command {
         title: "restart window".to_string(),
         description: format!(
@@ -447,37 +423,6 @@ pub(crate) fn commands_for(app: &App) -> Vec<Command> {
         shortcut: None,
     });
 
-    // Spaces: the desktops of this window, each a project with its own tabs.
-    commands.push(Command {
-        title: "next space".to_string(),
-        description: "Go to the space after this one".to_string(),
-        action: CommandAction::NextSpace,
-        shortcut: bindings::chord_of(Action::NextSpace),
-    });
-    commands.push(Command {
-        title: "previous space".to_string(),
-        description: "Go to the space before this one".to_string(),
-        action: CommandAction::PreviousSpace,
-        shortcut: bindings::chord_of(Action::PreviousSpace),
-    });
-    commands.push(Command {
-        title: "close space".to_string(),
-        description: "Empty this space; its shells keep running".to_string(),
-        action: CommandAction::CloseSpaceAt(app.spaces.front()),
-        shortcut: None,
-    });
-    for (index, space) in app.space_views().iter().enumerate() {
-        if index == app.spaces.front() {
-            continue;
-        }
-        commands.push(Command {
-            title: format!("space {}: {}", index + 1, space.name()),
-            description: "Go to this space".to_string(),
-            action: CommandAction::GoToSpace(index),
-            shortcut: None,
-        });
-    }
-
     // The window's own actions. On macOS these are in the menu bar too; here is where every
     // platform can reach them.
     // Only the two platforms that have a launcher to write are offered it.
@@ -493,16 +438,13 @@ pub(crate) fn commands_for(app: &App) -> Vec<Command> {
         });
     }
     // The install script read backwards; on macOS this is the Window menu's Uninstall moon.
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        commands.push(Command {
-            title: "uninstall moon".to_string(),
-            description: "Remove the installed moon and its launchers; settings and boards stay"
-                .to_string(),
-            action: CommandAction::UninstallMoon,
-            shortcut: None,
-        });
-    }
+    commands.push(Command {
+        title: "uninstall moon".to_string(),
+        description: "Remove the installed moon and its launchers; settings and boards stay"
+            .to_string(),
+        action: CommandAction::UninstallMoon,
+        shortcut: None,
+    });
     commands.push(Command {
         title: format!("switch to {}", app.model.theme.toggled().label()),
         description: "Change between the light and dark palette".to_string(),

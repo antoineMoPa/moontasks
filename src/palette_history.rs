@@ -8,10 +8,8 @@
 //! part of `settings.json`, which a person opens and reads: a hundred entries a project would
 //! bury the settings in it.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::{collections::BTreeMap, path::PathBuf};
 
-#[cfg(not(target_arch = "wasm32"))]
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
@@ -20,7 +18,7 @@ use crate::api::AgentKind;
 /// How many entries a project keeps: running a 101st drops the oldest.
 pub(crate) const HISTORY_KEPT: usize = 100;
 
-#[cfg(all(not(target_arch = "wasm32"), not(test)))]
+#[cfg(not(test))]
 const HISTORY_FILE_NAME: &str = "palette-history.json";
 
 /// One thing run from the palette, and when it last was.
@@ -129,12 +127,10 @@ pub(crate) fn record(history: &mut Vec<HistoryEntry>, record: HistoryRecord) {
 }
 
 /// The file the server keeps: each project's history by the project's path.
-#[cfg(not(target_arch = "wasm32"))]
 type HistoryFile = BTreeMap<String, Vec<HistoryEntry>>;
 
 /// The file this run reads and writes. Under test it is a scratch file of the test's own -
 /// see [`crate::settings::path`] for why.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn path() -> Option<PathBuf> {
     #[cfg(test)]
     {
@@ -148,12 +144,10 @@ pub(crate) fn path() -> Option<PathBuf> {
 
 /// Held across each read and write, so two windows recording at once each read what the other
 /// wrote.
-#[cfg(not(target_arch = "wasm32"))]
 static CHANGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The history of the project `session_id` is on, oldest first, without the files that are no
 /// longer in their repo.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn served(state: &crate::api::AppState, session_id: &str) -> Result<Vec<HistoryEntry>> {
     let project = project_of(state, session_id)?;
     let path = state
@@ -168,7 +162,6 @@ pub(crate) fn served(state: &crate::api::AppState, session_id: &str) -> Result<V
 
 /// Add one record to the history of the project `session_id` is on. The files no longer in
 /// their repo are dropped with it.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn change(
     state: &crate::api::AppState,
     session_id: &str,
@@ -188,7 +181,6 @@ pub(crate) fn change(
 }
 
 /// The project a session is on, which its history is kept under: the repo it reviews.
-#[cfg(not(target_arch = "wasm32"))]
 fn project_of(state: &crate::api::AppState, session_id: &str) -> Result<String> {
     crate::api::with_session(state, session_id, |session| {
         Ok(session.repo_path.display().to_string())
@@ -197,7 +189,6 @@ fn project_of(state: &crate::api::AppState, session_id: &str) -> Result<String> 
 
 /// Whether what an entry opens is still there: a file or a line is gone with its file. The
 /// rest are not on disk, and are the window's to judge.
-#[cfg(not(target_arch = "wasm32"))]
 fn still_on_disk(entry: &HistoryEntry) -> bool {
     match &entry.thing {
         HistoryThing::File {
@@ -217,7 +208,6 @@ fn still_on_disk(entry: &HistoryEntry) -> bool {
 
 /// No file yet reads as no history; one that is there has to parse, or a write would throw
 /// away every other project's.
-#[cfg(not(target_arch = "wasm32"))]
 fn read_at(path: &std::path::Path) -> Result<HistoryFile> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
@@ -231,7 +221,6 @@ fn read_at(path: &std::path::Path) -> Result<HistoryFile> {
     serde_json::from_str(&text).with_context(|| format!("failed to parse {}", path.display()))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn write_at(path: &std::path::Path, file: &HistoryFile) -> Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)

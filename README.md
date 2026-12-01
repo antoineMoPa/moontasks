@@ -23,7 +23,6 @@ Settings, boards and each repo's `.moontasks` folder are left as they are.
 Terminal only:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/antoineMoPa/moontasks/main/install.sh | sh -s tui   # a `moon` without the window
 curl -fsSL https://raw.githubusercontent.com/antoineMoPa/moontasks/main/install.sh | sh -s mux   # moon-mux, a terminal multiplexer
 ```
 
@@ -72,7 +71,6 @@ moon install-launchers
 
 ```bash
 moon tasks              # the sprint board
-moon tui                # the sprint board, in a terminal
 moon review             # review local changes
 moon shell              # a shell in the folder
 moon edit src/main.rs   # open a file for edition

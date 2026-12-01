@@ -4,22 +4,14 @@
 //! only writer - a task can be created, renamed or moved between columns with a text editor,
 //! and the board picks the change up on its next poll.
 
-// The folder itself is the server's to read and write: the window in a browser only has the
-// types a board is told to it in, and the rules both sides keep.
-#[cfg(not(target_arch = "wasm32"))]
 mod folder;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use folder::*;
 // The files that sit in a task's folder, listed under its `Files` - see `task_files`.
-#[cfg(not(target_arch = "wasm32"))]
 mod task_files;
-#[cfg(not(target_arch = "wasm32"))]
 pub use task_files::*;
 // Which cards are sub-tasks of which: symlinks in a card's folder - see `sub_task_links`.
-#[cfg(not(target_arch = "wasm32"))]
 mod sub_task_links;
-#[cfg(not(target_arch = "wasm32"))]
 pub use sub_task_links::*;
 
 use serde::{Deserialize, Serialize};
@@ -115,8 +107,6 @@ pub enum ColumnEnd {
 ///
 /// It is pinned by id: renaming the column or dragging it somewhere else keeps its part in
 /// this rule, and deleting it turns the rule off rather than picking a column nobody chose.
-// This rule and the next are the server's to keep; the window in a browser keeps the last two.
-#[cfg(not(target_arch = "wasm32"))]
 pub const RELEASES_SHELLS_IN: &str = "done";
 
 /// The column a card's right-click menu offers to move it to, by the same reckoning: the
@@ -135,9 +125,7 @@ pub const DATES_ARRIVALS_IN: &str = "done";
 pub const COUNTS_A_DAYS_WORK_IN: &str = "done";
 
 /// The column a quick task's card leaves the palette's history in, by the same reckoning: a
-/// finished task has no agent to bring back to. See [`crate::native::palette::history`]. A
-/// browser's window starts no quick task.
-#[cfg(not(target_arch = "wasm32"))]
+/// finished task has no agent to bring back to. See [`crate::native::palette::history`].
 pub const ENDS_QUICK_TASKS_IN: &str = "done";
 
 /// What a column is called for it to be given the day's-work line without being asked - see
@@ -145,7 +133,6 @@ pub const ENDS_QUICK_TASKS_IN: &str = "done";
 /// rules above: a board whose queue was made by hand has it under an id of its own - `big` -
 /// and what says it is the queue is that it is called TODO. Read without regard to case.
 // The server's to keep, since it is the server that writes the board's file.
-#[cfg(not(target_arch = "wasm32"))]
 pub const MARKS_A_DAYS_WORK_WHEN_NAMED: &str = "TODO";
 
 /// What a resource on a card is: a plain shell, an agent working on the task, or a file of

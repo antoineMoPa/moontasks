@@ -18,42 +18,25 @@
 //! same hook twice - see `runner`. While the machine is offline, the hooks wait and fire once it is
 //! back - see `network`.
 
-#[cfg(not(target_arch = "wasm32"))]
 mod clock;
-#[cfg(not(target_arch = "wasm32"))]
 mod editing;
-#[cfg(not(target_arch = "wasm32"))]
 mod ending;
-#[cfg(not(target_arch = "wasm32"))]
 mod files;
-#[cfg(not(target_arch = "wasm32"))]
 mod firing;
-#[cfg(not(target_arch = "wasm32"))]
 mod network;
-#[cfg(not(target_arch = "wasm32"))]
 mod outputs;
-#[cfg(not(target_arch = "wasm32"))]
 mod runner;
-#[cfg(not(target_arch = "wasm32"))]
 mod running_now;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use editing::{list_hooks, remove_hook, save_hook};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use ending::note_hook_agent_run;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use files::split_front_matter;
-#[cfg(not(target_arch = "wasm32"))]
 pub use network::turn_off_network_check;
-#[cfg(not(target_arch = "wasm32"))]
 pub use outputs::read_trace_of_hook_run;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use outputs::{keep_output_of_run, remove_kept_run};
-#[cfg(not(target_arch = "wasm32"))]
 pub use runner::{note_window_focus, start_hook_runner};
-#[cfg(not(target_arch = "wasm32"))]
 pub use running_now::run_hook_now;
 
 use serde::{Deserialize, Serialize};

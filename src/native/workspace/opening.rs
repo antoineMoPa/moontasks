@@ -127,7 +127,6 @@ impl App {
                     self.reveal_file_match(pane_id, &session_id, &file_path, at);
                 }
             }
-            #[cfg(not(target_arch = "wasm32"))]
             OpenPaneRequest::NewFile {
                 session_id,
                 file_path,
@@ -135,7 +134,6 @@ impl App {
                 let pane_id = self.file_pane_for(&session_id, &file_path, active_frame);
                 self.begin_new_file(pane_id, &file_path);
             }
-            #[cfg(not(target_arch = "wasm32"))]
             OpenPaneRequest::UntitledFile {
                 session_id,
                 placeholder_path,
@@ -430,7 +428,6 @@ impl App {
                 };
                 self.pane_taking_keyboard = Some(pane);
             }
-            #[cfg(not(target_arch = "wasm32"))]
             OpenPaneRequest::Extension { name } => {
                 // One pane an extension: asking again brings it forward.
                 if let Some((pane, _)) = self

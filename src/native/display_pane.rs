@@ -5,7 +5,7 @@
 //!
 //! The desktop is drawn by egui, as a texture: the server sends the rectangles that changed and
 //! the pane paints them into it. So it behaves like any other pane - the palette opens over it,
-//! it can sit behind another tab - in a browser's window and in a native one alike.
+//! it can sit behind another tab.
 //!
 //! One pixel of the desktop is drawn as one physical pixel of the screen this window is on -
 //! not one point, which on most screens is not a whole number of pixels: a picture scaled by
@@ -361,8 +361,7 @@ impl Watched {
                 modifiers,
                 ..
             } => {
-                // A browser's window is told of the key as well as of what it meant, and
-                // that would be the chord twice.
+                // The chord arrives as what it meant too, and would be sent twice.
                 if modifiers.command && CLIPBOARD_KEYS.contains(&key) {
                     return;
                 }

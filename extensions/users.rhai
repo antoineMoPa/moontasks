@@ -1,4 +1,4 @@
-//! Who is in this machine's moon server - every pass key and browser login, with where it last came from - to kick one out, or everyone at once by making a new secret
+//! Who is in this machine's moon server - every pass key, with where it last came from - to kick one out, or everyone at once by making a new secret
 
 // What each key does, by name. `act` is where each name is carried out.
 //
@@ -15,13 +15,8 @@ fn key_bindings() {
     }
 }
 
-// What the server calls a kind of user, and what the table says.
-fn kind_names() {
-    #{ pass_key: "pass key", browser: "browser" }
-}
-
 // Who a user is, when the server knows, by the column's heading and the field of a user it
-// shows: the GitHub account a key or browser signed in with, and the Unix user its shells and
+// shows: the GitHub account a key signed in with, and the Unix user its shells and
 // agents run as on a server that gives each person one.
 fn person_columns() {
     [
@@ -168,13 +163,13 @@ fn kick_selected() {
     this.refresh();
 }
 
-// A new secret: every key and login there was is out, this pane's own key with them - so the
+// A new secret: every key there was is out, this pane's own key with them - so the
 // pane mints itself another before it asks again.
 fn kick_everyone() {
     try {
         let answered = this.ask("POST", "/api/users/kick-all");
         if answered.ok {
-            notify("a new secret: every key and browser login is out");
+            notify("a new secret: every key is out");
         } else {
             this.error = `${answered.status}: ${answered.body}`;
         }
@@ -198,7 +193,7 @@ fn view() {
     let actions = if this.confirming {
         [
             text(
-                "make a new secret? every pass key and browser login on this server stops working, this pane's included",
+                "make a new secret? every pass key on this server stops working, this pane's included",
                 #{ ink: "warn" }
             ),
             button("yes, kick everyone", #{ act: "kick_everyone_indeed" }),
@@ -213,7 +208,6 @@ fn view() {
         ]
     };
 
-    let kinds = kind_names();
     let now = now();
     let person_columns = person_columns_of(this.users);
     let person_headings = [];
@@ -234,7 +228,7 @@ fn view() {
             person.push(text(if user[column.field] == () { "" } else { user[column.field] }));
         }
         rows.push(#{
-            cells: [standing, text(kinds[user.kind])] + person + [
+            cells: [standing] + person + [
                 text(user.ip, #{ mono: true }),
                 muted(if user.user_agent == () { "" } else { user.user_agent }),
                 text(user.id, #{ mono: true, small: true }),
@@ -254,7 +248,7 @@ fn view() {
         muted("x kick · X kick everyone · g refresh · a kick outlives the server; a new secret takes every key back"),
         separator(),
         table(
-            ["", "kind"] + person_headings
+            [""] + person_headings
                 + ["ip", "user agent", "id", "last seen", "first seen", "requests"],
             rows
         ),

@@ -28,9 +28,7 @@ pub(crate) enum Action {
     OpenCommandLauncher,
     /// Bring the active frame's nth tab to the front, counted from zero.
     SelectTab(usize),
-    /// Another window of this same program, on the same repo. A browser's window is a page,
-    /// and its own ⌘N is the browser's.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Another window of this same program, on the same repo.
     NewWindow,
     SaveFile,
     ToggleTheme,
@@ -66,9 +64,6 @@ pub(crate) enum Action {
     /// Put the blame of the file tab in front up beside its lines, or take it down - see
     /// [`crate::native::blame`].
     ToggleBlame,
-    /// Go to the next space of the window, wrapping round - see [`crate::native::app`]'s spaces.
-    NextSpace,
-    PreviousSpace,
     /// Back to the file shown before, through the window's history of them - see
     /// [`crate::native::file_tree::history`].
     GoBack,
@@ -109,7 +104,6 @@ pub(crate) struct Binding {
 
 const COMMAND_SHIFT: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
 const ALT_SHIFT: Modifiers = Modifiers::ALT.plus(Modifiers::SHIFT);
-const CTRL_ALT: Modifiers = Modifiers::CTRL.plus(Modifiers::ALT);
 
 /// The whole keyboard, laid out as values. Order matters only in that the first exact match
 /// wins, which cannot happen while every chord here is distinct.
@@ -148,7 +142,6 @@ pub(crate) const BINDINGS: &[Binding] = &[
         chord: &[press(COMMAND_SHIFT, Key::T)],
         reach: Reach::Anywhere,
     },
-    #[cfg(not(target_arch = "wasm32"))]
     Binding {
         action: Action::NewWindow,
         chord: &[press(Modifiers::COMMAND, Key::N)],
@@ -279,8 +272,6 @@ pub(crate) const BINDINGS: &[Binding] = &[
         chord: &[press(ALT_SHIFT, Key::B)],
         reach: Reach::OutsideShells,
     },
-    // Ctrl+Alt with the arrows steps through the spaces, which is where classic gnome and xfce
-    // put it, and a chord a shell program is not sent.
     // Where a browser and Xcode put back and forward. A shell is not sent ⌘ chords.
     Binding {
         action: Action::GoBack,
@@ -290,16 +281,6 @@ pub(crate) const BINDINGS: &[Binding] = &[
     Binding {
         action: Action::GoForward,
         chord: &[press(Modifiers::COMMAND, Key::CloseBracket)],
-        reach: Reach::Anywhere,
-    },
-    Binding {
-        action: Action::NextSpace,
-        chord: &[press(CTRL_ALT, Key::ArrowRight)],
-        reach: Reach::Anywhere,
-    },
-    Binding {
-        action: Action::PreviousSpace,
-        chord: &[press(CTRL_ALT, Key::ArrowLeft)],
         reach: Reach::Anywhere,
     },
     // Ctrl+X is a prefix here, because leaving a shell has to be possible from inside one.
@@ -377,11 +358,6 @@ impl Keymap {
                     kept.push(event);
                     continue;
                 };
-                #[cfg(target_arch = "wasm32")]
-                if left_to_the_shell(press, in_a_shell) {
-                    kept.push(event);
-                    continue;
-                }
 
                 match self.step(press, typing, in_a_shell) {
                     Step::Fired(action) => {
@@ -528,38 +504,6 @@ fn describe_press(press: &Press) -> String {
 /// The chord that raises the nth tab, written for the tab's indicator: `⌘ 1`.
 pub(crate) fn tab_shortcut_label(index: usize) -> Option<String> {
     Some(describe(chord_of(Action::SelectTab(index))?))
-}
-
-/// The keys whose plain Ctrl press a shell gives up to the window in a browser, where Ctrl
-/// stands in for the ⌘ the browser keeps: Ctrl T for a new tab, Ctrl and a digit for a tab by
-/// its place. The window's other ⌘ letters stay the shell's as Ctrl presses, because line
-/// editing lives on them - Ctrl W deletes a word, Ctrl P and N walk the history, Ctrl F moves
-/// on a character, Ctrl J ends a line.
-#[cfg(target_arch = "wasm32")]
-const TAKEN_FROM_SHELLS_WITH_CTRL: &[Key] = &[
-    Key::T,
-    Key::Num1,
-    Key::Num2,
-    Key::Num3,
-    Key::Num4,
-    Key::Num5,
-    Key::Num6,
-    Key::Num7,
-    Key::Num8,
-    Key::Num9,
-];
-
-/// Whether a press in a shell is the program's before the map is asked, in a browser: a plain
-/// Ctrl letter - how a shell is sent ^C, ^R, ^W and the rest - other than the few in
-/// [`TAKEN_FROM_SHELLS_WITH_CTRL`]. A browser reports Ctrl as the command modifier, so without
-/// this the map would read Ctrl W in a shell as ⌘W and close the tab.
-///
-/// Natively ⌘ is a key of its own, and a Ctrl press is never mistaken for it.
-#[cfg(target_arch = "wasm32")]
-fn left_to_the_shell(press: Press, in_a_shell: bool) -> bool {
-    let program_control =
-        press.mods.ctrl && !press.mods.shift && !press.mods.alt && !press.mods.mac_cmd;
-    in_a_shell && program_control && !TAKEN_FROM_SHELLS_WITH_CTRL.contains(&press.key)
 }
 
 /// The chord that fires an action, for anything that shows the keyboard to the user. An

@@ -1,6 +1,5 @@
 //! Where the server listens, and what its routes are asked with: the halves of the API only the
-//! server reads. Never compiled for the browser, whose window writes its requests out itself -
-//! see `crate::backend::remote`.
+//! server reads.
 
 use std::sync::OnceLock;
 

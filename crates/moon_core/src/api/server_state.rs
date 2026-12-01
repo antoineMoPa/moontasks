@@ -1,6 +1,5 @@
 //! What the server holds between requests: its sessions, and the agents and shells working
-//! on them. Never compiled for the browser, whose window holds none of it - it asks the
-//! server, through the types beside this module.
+//! on them.
 
 use std::{
     collections::HashMap,
@@ -35,21 +34,17 @@ impl AppState {
     /// A fresh state for a test: started in no repo, with no palette history.
     #[cfg(test)]
     pub fn for_a_test(last_activity: Arc<Mutex<Instant>>) -> Self {
-        Self::build(last_activity, None, None)
+        Self::build(last_activity, None)
     }
 
     /// The state of a moon that has just started: no sessions, the agents this machine has,
-    /// no shells, and `home_repo` - the repo it was started in, if any.
+    /// and no shells.
     pub fn build(
         last_activity: Arc<Mutex<Instant>>,
-        home_repo: Option<PathBuf>,
         palette_history_path: Option<PathBuf>,
     ) -> Self {
         Self {
-            inner: Arc::new(Mutex::new(ServerState {
-                home_repo,
-                ..ServerState::default()
-            })),
+            inner: Arc::new(Mutex::new(ServerState::default())),
             agent_availability: crate::agent::detect_agent_availability(),
             last_activity: Arc::clone(&last_activity),
             terminals: Arc::new(crate::terminal::TerminalRegistry::new(last_activity)),
@@ -62,11 +57,6 @@ impl AppState {
 #[derive(Default)]
 pub struct ServerState {
     pub sessions: HashMap<String, RepoSession>,
-    /// The repo this process is for: the one it was started in, or else the first one it
-    /// opened - which, for a window started from a launcher, in `/`, is the repo the window is
-    /// on. What a browser opening `/moon` without saying which repo is shown - see
-    /// `crate::server::web_page`.
-    pub home_repo: Option<PathBuf>,
 }
 
 pub struct RepoSession {
@@ -88,7 +78,7 @@ pub struct RepoSession {
     pub files_named_outside_the_repo: crate::git::FilesNamedOutsideTheRepo,
 }
 
-/// Whose a browser's session is: the profile its selection and comments are kept within, and,
+/// Whose a session is: the profile its selection and comments are kept within, and,
 /// on a server that gives each person a Unix user, that person.
 pub struct SessionOwner {
     pub namespace: String,

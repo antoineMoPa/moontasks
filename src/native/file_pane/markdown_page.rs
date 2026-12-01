@@ -7,7 +7,7 @@
 //! the backend and go in the page as data URIs. A picture written as an address - `https://…`
 //! - is left to the webview.
 //!
-//! Where there is no webview (anything but macOS, or the window in a browser), the pane offers
+//! Where there is no webview (anything but macOS), the pane offers
 //! the same page in the browser instead.
 
 use std::collections::{HashMap, HashSet};
@@ -224,7 +224,6 @@ impl App {
 
 /// Write the page where the browser can read it, and open it there. The same markdown file
 /// always lands on the same page, so opening it again shows it as it is now.
-#[cfg(not(target_arch = "wasm32"))]
 fn open_html_page_in_browser(file_path: &str, html: &str) -> anyhow::Result<()> {
     let folder = std::env::temp_dir().join("moon-markdown");
     std::fs::create_dir_all(&folder)?;
@@ -233,24 +232,6 @@ fn open_html_page_in_browser(file_path: &str, html: &str) -> anyhow::Result<()> 
     std::fs::write(&page, html)?;
     webbrowser::open(&page.to_string_lossy())?;
     Ok(())
-}
-
-/// In a browser's window, the page is a blob the window opens in a tab of its own.
-#[cfg(target_arch = "wasm32")]
-fn open_html_page_in_browser(_file_path: &str, html: &str) -> anyhow::Result<()> {
-    let _ = hash_of;
-    let parts = js_sys::Array::of1(&wasm_bindgen::JsValue::from_str(html));
-    let options = web_sys::BlobPropertyBag::new();
-    options.set_type("text/html");
-    let blob = web_sys::Blob::new_with_str_sequence_and_options(&parts, &options)
-        .map_err(|_| anyhow::anyhow!("the page could not be made"))?;
-    let url = web_sys::Url::create_object_url_with_blob(&blob)
-        .map_err(|_| anyhow::anyhow!("the page could not be made"))?;
-    let window = web_sys::window().ok_or_else(|| anyhow::anyhow!("no window"))?;
-    match window.open_with_url_and_target(&url, "_blank") {
-        Ok(Some(_)) => Ok(()),
-        _ => Err(anyhow::anyhow!("the browser blocked the new tab")),
-    }
 }
 
 fn markdown_options() -> Options {

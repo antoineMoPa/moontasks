@@ -1,5 +1,5 @@
-//! Profile routes - only the admitted caller's account and saved layout.
-use super::{Layout, ProfileView, Profiles, github};
+//! Profile routes - only the admitted caller's account.
+use super::{ProfileView, Profiles, github};
 use crate::server::users::UserId;
 use axum::{Extension, Json, extract::State, http::StatusCode};
 use serde::Deserialize;
@@ -90,53 +90,5 @@ pub(in crate::server) async fn disconnect(
     Extension(user): Extension<UserId>,
 ) -> Result<StatusCode, Error> {
     profiles.forget_admission(&user).map_err(failed)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-#[derive(Deserialize)]
-pub(in crate::server) struct SaveLayout {
-    profile_id: String,
-    layout: Layout,
-}
-pub(in crate::server) async fn save_layout(
-    State(profiles): State<Profiles>,
-    Extension(user): Extension<UserId>,
-    Json(request): Json<SaveLayout>,
-) -> Result<StatusCode, Error> {
-    if !profiles
-        .account(&user)
-        .is_some_and(|a| a.id == request.profile_id)
-    {
-        return Err((
-            StatusCode::CONFLICT,
-            "Account changed; reload this window".into(),
-        ));
-    }
-    if request
-        .layout
-        .layout
-        .as_ref()
-        .is_some_and(|l| l.len() > 1_000_000)
-        || request
-            .layout
-            .repo
-            .as_ref()
-            .is_some_and(|r| r.len() > 16_384)
-        || !matches!(request.layout.frame.as_str(), "review" | "tasks" | "shell")
-    {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "Saved layout is invalid or too large".into(),
-        ));
-    }
-    profiles
-        .change(|inner| {
-            anyhow::ensure!(
-                inner.admissions.get(&user.to_string()) == Some(&request.profile_id),
-                "Account changed; reload this window"
-            );
-            inner.accounts.get_mut(&request.profile_id).unwrap().layout = Some(request.layout);
-            Ok(())
-        })
-        .map_err(failed)?;
     Ok(StatusCode::NO_CONTENT)
 }

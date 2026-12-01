@@ -403,7 +403,7 @@ fn draw_preview(app: &mut App, ui: &mut Ui, pane_id: PaneId, session_id: &str) {
     let look = PageLook::of_visuals(ui.visuals());
     app.refresh_markdown_page(pane_id, session_id, &look);
 
-    if cfg!(target_os = "macos") && cfg!(not(target_arch = "wasm32")) {
+    if cfg!(target_os = "macos") {
         crate::native::webview_pane::reserve_room(app, ui, pane_id, "rendering the page");
     } else {
         ui.vertical_centered(|ui| {

@@ -221,9 +221,7 @@ impl FileEditor {
     }
 
     /// A tab on a path nothing is at yet: empty, and not on disk until its first save creates
-    /// the file. Closing it unsaved leaves nothing behind. Only `moon edit` asks for one, which
-    /// never reaches a browser's window.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// the file. Closing it unsaved leaves nothing behind. Only `moon edit` asks for one.
     fn new_file(file_path: String, asks_language_servers: bool) -> Self {
         let mut editor = Self::loading(file_path, asks_language_servers);
         editor.saved = Some(String::new());
@@ -240,7 +238,6 @@ impl FileEditor {
     }
 
     /// Read the text as the language `file_path` says, once the tab has been given that name.
-    #[cfg(not(target_arch = "wasm32"))]
     fn set_language_of(&mut self, file_path: &str) {
         self.code.set_language(Language::of_path(file_path));
         self.preview = false;
@@ -248,7 +245,6 @@ impl FileEditor {
 
     /// Keep a tab just named after a file kept encrypted the way such a file is kept: asked a
     /// passphrase as it saves, and told to no language server.
-    #[cfg(not(target_arch = "wasm32"))]
     fn encrypt_if_named_so(&mut self, file_path: &str) {
         if is_encrypted_name(file_path) && self.encrypted.is_none() {
             self.encrypted = Some(encrypted::Encrypted::new_file());
@@ -257,7 +253,6 @@ impl FileEditor {
     }
 
     /// A tab for File > New: empty like [`FileEditor::new_file`], but with no name of its own.
-    #[cfg(not(target_arch = "wasm32"))]
     fn untitled_file(placeholder_path: String, asks_language_servers: bool) -> Self {
         let mut editor = Self::new_file(placeholder_path, asks_language_servers);
         editor.untitled = true;

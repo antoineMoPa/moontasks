@@ -6,7 +6,7 @@
 //! browses is the one the repos are on - the server's - which is the disk a pick has to be a
 //! path of. Every window picks with it, and none with the OS's dialog: that one browses the
 //! disk of the machine the window is on, which a `--remote` window's repos are not on, is not
-//! there at all in a browser or in `moon desktop`, and is another dialog on each system.
+//! there at all in `moon desktop`, and is another dialog on each system.
 //!
 //! It is drawn frame after frame rather than blocking until it has a path, so a pick is asked
 //! for with what it is for - a [`PickPurpose`] - and when it is made the path goes to what
@@ -42,18 +42,13 @@ pub(crate) enum PickPurpose {
     /// Where a project started from nothing goes and what its folder is called, asked for by
     /// the launch screen's New project.
     NewProjectFolder,
-    // The two below are the file tabs' own, which a browser's window does not open by picking
-    // yet: its File menu has neither item.
     /// A file to read and edit in a tab.
-    #[cfg(not(target_arch = "wasm32"))]
     FileToEdit,
     /// A file in a task's folder, asked for from the task's Files section and opened the way
     /// that section's list opens a file.
-    #[cfg(not(target_arch = "wasm32"))]
     TaskFile,
     /// Where the file of an untitled tab goes and what it is called, asked for by the tab's
     /// first save.
-    #[cfg(not(target_arch = "wasm32"))]
     NameForUntitledFile {
         pane_id: egui_frames::PaneId,
         session_id: String,
@@ -67,9 +62,7 @@ impl PickPurpose {
         match self {
             Self::RepoFolder => Picks::Folder,
             Self::NewProjectFolder => Picks::NewFolder,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::FileToEdit | Self::TaskFile => Picks::File,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::NameForUntitledFile { .. } => Picks::NewName,
         }
     }
@@ -78,9 +71,7 @@ impl PickPurpose {
     fn suggested_name(&self) -> Option<&str> {
         match self {
             Self::RepoFolder | Self::NewProjectFolder => None,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::FileToEdit | Self::TaskFile => None,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::NameForUntitledFile { suggested, .. } => Some(suggested),
         }
     }
@@ -90,11 +81,8 @@ impl PickPurpose {
         match self {
             Self::RepoFolder => "Choose a folder to open",
             Self::NewProjectFolder => "Name the new project's folder",
-            #[cfg(not(target_arch = "wasm32"))]
             Self::FileToEdit => "Open a file to edit",
-            #[cfg(not(target_arch = "wasm32"))]
             Self::TaskFile => "Open a file from the task's folder",
-            #[cfg(not(target_arch = "wasm32"))]
             Self::NameForUntitledFile { .. } => "Save the new file",
         }
     }
@@ -183,7 +171,6 @@ impl App {
 
     /// Put the picker up for a file to edit on a path typed elsewhere - the file finder's
     /// query, once it names the disk rather than the repo: see [`names_the_disk`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn pick_file_to_edit_from(&mut self, line: &str) {
         self.ask_for_a_pick(PickPurpose::FileToEdit, HOME);
         let picker = self.model.file_picker.as_mut().expect("just put up");
@@ -251,13 +238,10 @@ fn picked(app: &mut App, purpose: PickPurpose, pick: Pick) {
     match purpose {
         PickPurpose::RepoFolder => app.open_picked_folder(pick.path),
         PickPurpose::NewProjectFolder => app.create_project(pick.path),
-        #[cfg(not(target_arch = "wasm32"))]
         PickPurpose::FileToEdit => app.open_picked_file(std::path::PathBuf::from(pick.path)),
-        #[cfg(not(target_arch = "wasm32"))]
         PickPurpose::TaskFile => {
             crate::native::board::attachments::open(app, std::path::PathBuf::from(pick.path));
         }
-        #[cfg(not(target_arch = "wasm32"))]
         PickPurpose::NameForUntitledFile {
             pane_id,
             session_id,

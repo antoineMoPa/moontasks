@@ -37,7 +37,6 @@ impl App {
     /// Written down as it is handed over, which is before it is typed: a shell holds a line
     /// back while its agent is asking for a person or somebody is typing in it - see `told`
     /// in `crate::terminal`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn type_wired_lines(&mut self, wired: Vec<crate::instances::window::WiredLine>) {
         use crate::{
             moontasks::wire::{logged_line, typed_line},

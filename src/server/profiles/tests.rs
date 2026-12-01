@@ -16,40 +16,24 @@ fn account(id: &str) -> Account {
         email: format!("{id}@users.noreply.github.com"),
         token: format!("secret-{id}"),
         unix_user: None,
-        layout: None,
-        windows: HashMap::new(),
     }
 }
 fn user(id: &str) -> UserId {
-    UserId::BrowserSession(id.into())
+    UserId(id.into())
 }
 #[test]
-fn persistent_identity_keeps_layout_across_browsers_and_login_renames() {
+fn persistent_identity_survives_a_restart_and_login_renames() {
     let profiles = fixture();
     profiles.connect(&user("a"), account("1")).unwrap();
-    profiles
-        .change(|s| {
-            s.accounts.get_mut("github:1").unwrap().layout = Some(Layout {
-                repo: Some("shared".into()),
-                frame: "tasks".into(),
-                layout: Some("layout".into()),
-            });
-            Ok(())
-        })
-        .unwrap();
     let mut renamed = account("1");
     renamed.login = "renamed".into();
     profiles.connect(&user("b"), renamed).unwrap();
-    let restarted = Profiles::kept_at(&profiles.path.parent().unwrap().join("secret")).unwrap();
     // The profile path is derived from the secret extension.
-    assert_eq!(
-        profiles.view(&user("b")).layout.unwrap().layout.as_deref(),
-        Some("layout")
-    );
+    let restarted = Profiles::kept_at(&profiles.path.parent().unwrap().join("secret")).unwrap();
     assert_eq!(restarted.view(&user("a")).login.as_deref(), Some("renamed"));
 }
 #[test]
-fn separate_people_and_unconnected_callers_do_not_get_credentials_or_layout() {
+fn separate_people_and_unconnected_callers_do_not_get_credentials() {
     let profiles = fixture();
     profiles.connect(&user("a"), account("1")).unwrap();
     profiles.connect(&user("b"), account("2")).unwrap();
@@ -107,103 +91,6 @@ fn helper_only_answers_for_github_https() {
             allowed
         );
     }
-}
-#[tokio::test]
-async fn layout_writes_replace_one_snapshot_and_refuse_stale_identity() {
-    use axum::{Extension, Json, extract::State};
-    let profiles = fixture();
-    profiles.connect(&user("a"), account("1")).unwrap();
-    for contents in ["first", "latest"] {
-        let request =
-            serde_json::from_value(serde_json::json!({"profile_id":"github:1", "layout":{
-                "repo":"shared", "frame":"tasks", "layout":contents
-            }}))
-            .unwrap();
-        routes::save_layout(State(profiles.clone()), Extension(user("a")), Json(request))
-            .await
-            .unwrap();
-    }
-    profiles.connect(&user("b"), account("1")).unwrap();
-    assert_eq!(
-        profiles.view(&user("b")).layout.unwrap().layout.as_deref(),
-        Some("latest")
-    );
-    profiles.connect(&user("a"), account("2")).unwrap();
-    let request = serde_json::from_value(serde_json::json!({"profile_id":"github:1", "layout":{
-        "repo":null,"frame":"tasks","layout":"stale"
-    }}))
-    .unwrap();
-    assert_eq!(
-        routes::save_layout(State(profiles.clone()), Extension(user("a")), Json(request))
-            .await
-            .unwrap_err()
-            .0,
-        axum::http::StatusCode::CONFLICT
-    );
-    assert!(profiles.view(&user("a")).layout.is_none());
-    assert_eq!(
-        profiles.view(&user("b")).layout.unwrap().layout.as_deref(),
-        Some("latest")
-    );
-}
-#[test]
-fn legacy_windows_migrate_deterministically_and_are_never_written_back() {
-    let profiles = fixture();
-    let secret = profiles.path.parent().unwrap().join("secret");
-    let mut old = serde_json::to_value(account("1")).unwrap();
-    old.as_object_mut().unwrap().remove("layout");
-    old["windows"] = serde_json::json!({
-        "000-empty":{"title":"My window","repo":"empty","frame":"tasks","layout":null},
-        "z-work":{"title":"My window","repo":"work","frame":"tasks","layout":"z"},
-        "a-work":{"title":"My window","repo":"work","frame":"tasks","layout":"a"},
-        "default":{"title":"My window","repo":"default","frame":"tasks","layout":"default"}
-    });
-    fs::write(
-        &profiles.path,
-        serde_json::to_vec(&serde_json::json!({
-            "accounts":{"github:1":old}, "admissions":{"browser:a":"github:1"}
-        }))
-        .unwrap(),
-    )
-    .unwrap();
-    let migrated = Profiles::kept_at(&secret).unwrap();
-    assert_eq!(
-        migrated.view(&user("a")).layout.unwrap().layout.as_deref(),
-        Some("default")
-    );
-    migrated.connect(&user("b"), account("1")).unwrap();
-    let stored: serde_json::Value =
-        serde_json::from_slice(&fs::read(&profiles.path).unwrap()).unwrap();
-    assert!(stored["accounts"]["github:1"].get("windows").is_none());
-    assert_eq!(
-        Profiles::kept_at(&secret)
-            .unwrap()
-            .view(&user("b"))
-            .layout
-            .unwrap()
-            .repo
-            .as_deref(),
-        Some("default")
-    );
-    old["windows"].as_object_mut().unwrap().remove("default");
-    fs::write(
-        &profiles.path,
-        serde_json::to_vec(&serde_json::json!({
-            "accounts":{"github:1":old}, "admissions":{"browser:a":"github:1"}
-        }))
-        .unwrap(),
-    )
-    .unwrap();
-    assert_eq!(
-        Profiles::kept_at(&secret)
-            .unwrap()
-            .view(&user("a"))
-            .layout
-            .unwrap()
-            .layout
-            .as_deref(),
-        Some("a")
-    );
 }
 #[test]
 fn forgetting_admissions_keeps_profiles_but_requires_verified_reconnection() {

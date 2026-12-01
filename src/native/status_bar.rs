@@ -95,9 +95,7 @@ impl App {
                         ui, launcher, &palette,
                     ));
                 }
-                draw_line(ui, line.as_ref(), &palette, |ui| {
-                    crate::native::space_selector::draw(self, ui, &palette)
-                })
+                draw_line(ui, line.as_ref(), &palette)
             })
             .inner;
 
@@ -268,30 +266,10 @@ enum StripPress {
     Command(Asked),
 }
 
-/// The room between the strip that opens the log and the space squares at its end, which
-/// belongs to neither: without it, a press meant for a square that lands a little short of one
-/// opens the log.
-pub(crate) const GAP_BEFORE_SPACES: f32 = 20.0;
-
 /// Draw the strip and answer what was pressed on it. A `line` of `None` is a strip with
 /// nothing on it, which is still there to be hovered and clicked.
-fn draw_line(
-    ui: &mut Ui,
-    line: Option<&StatusLine>,
-    palette: &Palette,
-    spaces: impl FnOnce(&mut Ui),
-) -> StripPress {
-    // The squares first, at the right end, so the strip that opens the log can stop short of
-    // them: a press that just misses a square is not a press on the strip.
-    let mut squares = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(ui.max_rect())
-            .layout(egui::Layout::right_to_left(Align::Center)),
-    );
-    spaces(&mut squares);
-    let mut strip = ui.max_rect();
-    strip.max.x = squares.min_rect().min.x - GAP_BEFORE_SPACES;
-
+fn draw_line(ui: &mut Ui, line: Option<&StatusLine>, palette: &Palette) -> StripPress {
+    let strip = ui.max_rect();
     let hovered = ui.rect_contains_pointer(strip);
     let response = ui.interact(
         strip,

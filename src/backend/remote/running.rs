@@ -105,7 +105,6 @@ macro_rules! methods {
 
         /// The shells are the far server's, and a line reaches a shell through the socket of the
         /// window whose own moon holds it: there is no asking another machine's.
-        #[cfg(not(target_arch = "wasm32"))]
         fn tell_terminal(&self, terminal_id: &str, _line: &str) -> Result<()> {
             anyhow::bail!(
                 "{terminal_id} is a shell of {}, which this window cannot type a line into",
@@ -115,7 +114,6 @@ macro_rules! methods {
 
         /// The far server's too, and read the same way a line is typed: by the window whose own
         /// moon holds the shell.
-        #[cfg(not(target_arch = "wasm32"))]
         fn terminal_shown(&self, terminal_id: &str, _wanted: crate::terminal::Shown) -> Result<String> {
             anyhow::bail!(
                 "{terminal_id} is a shell of {}, which this window cannot read the screen of",

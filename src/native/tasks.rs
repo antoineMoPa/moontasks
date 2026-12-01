@@ -3,12 +3,6 @@
 //! Git commands take tens of milliseconds and a remote backend takes a network round-trip,
 //! so nothing the UI thread does is allowed to wait on either. A task is a piece of work
 //! plus what to do with its result; the result lands in an inbox the UI drains each frame.
-//!
-//! In a browser there are no threads to run a task on, and nothing may wait. There a task's
-//! work runs in rounds - see [`crate::backend::remote::rounds`]: again from the top each time
-//! the answers it asked for are in, until a run asks for nothing new. So work is `Fn`, and
-//! asks the same things in the same order every time it runs. Its result lands in the inbox
-//! the same as a worker's would.
 
 use std::{
     collections::{HashMap, HashSet, VecDeque},
@@ -101,7 +95,7 @@ impl Tasks {
     }
 
     /// Run `work` on a worker thread with a way to edit the model as it goes, then hand its
-    /// result to `apply` on the UI thread once it is over. In a browser, see the module.
+    /// result to `apply` on the UI thread once it is over.
     pub(crate) fn spawn_editing<T, W, A>(&self, key: Option<String>, work: W, apply: A)
     where
         T: Send + 'static,
@@ -166,7 +160,6 @@ impl Tasks {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn start<T, W, A>(&self, hold: Hold, work: W, apply: A)
     where
         T: Send + 'static,
@@ -182,60 +175,6 @@ impl Tasks {
             let result = work(tasks.backend.as_ref(), &edits);
             tasks.finish(hold, Box::new(move |model| apply(model, result)));
         });
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn start<T, W, A>(&self, hold: Hold, work: W, apply: A)
-    where
-        T: Send + 'static,
-        W: Fn(&dyn Backend, &ModelEdits) -> Result<T> + Send + 'static,
-        A: FnOnce(&mut Model, Result<T>) + Send + 'static,
-    {
-        self.attempt(
-            crate::backend::remote::rounds::Round::new(),
-            hold,
-            work,
-            apply,
-        );
-    }
-
-    /// One run of the work in its round - see the module. The edits a run pushes are held
-    /// until the run that counts, so a run that is thrown away leaves none behind.
-    #[cfg(target_arch = "wasm32")]
-    fn attempt<T, W, A>(
-        &self,
-        round: crate::backend::remote::rounds::Round,
-        hold: Hold,
-        work: W,
-        apply: A,
-    ) where
-        T: Send + 'static,
-        W: Fn(&dyn Backend, &ModelEdits) -> Result<T> + Send + 'static,
-        A: FnOnce(&mut Model, Result<T>) + Send + 'static,
-    {
-        if !crate::web::activity::active() {
-            let tasks = self.clone();
-            crate::web::activity::when_active(move || tasks.attempt(round, hold, work, apply));
-            return;
-        }
-        let edits_held = Arc::new(Mutex::new(Vec::new()));
-        let edits = ModelEdits {
-            inbox: Arc::clone(&edits_held),
-            ctx: self.ctx.clone(),
-        };
-        let result = round.run(|| work(self.backend.as_ref(), &edits));
-        if round.is_waiting() {
-            let tasks = self.clone();
-            let again = round.clone();
-            round.when_answered(move || tasks.attempt(again, hold, work, apply));
-            return;
-        }
-
-        let held = std::mem::take(&mut *edits_held.lock().expect("a browser has one thread"));
-        if let Ok(mut inbox) = self.inbox.lock() {
-            inbox.extend(held);
-        }
-        self.finish(hold, Box::new(move |model| apply(model, result)));
     }
 
     fn finish(&self, hold: Hold, apply: Apply) {

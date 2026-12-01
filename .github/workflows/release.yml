@@ -58,7 +58,7 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Install Rust
         run: |
-          rustup toolchain install 1.95.0 --profile minimal --no-self-update --target wasm32-unknown-unknown
+          rustup toolchain install 1.95.0 --profile minimal --no-self-update
           rustup default 1.95.0
       # From ziglang.org, checked against its published sha256: mlugg/setup-zig still runs on
       # Node 20, which the runners are dropping.
@@ -95,7 +95,7 @@ jobs:
         with:
           name: moontasks-${{ matrix.target }}
           # The folder named in full, so the artifact holds the files without it, and the upload
-          # job can hand them to the release as they are: moon, the window-free moon, moon-mux.
+          # job can hand them to the release as they are: moon and moon-mux.
           path: target/release-artifacts/${{ steps.version.outputs.tag }}/*-${{ matrix.target }}.tar.gz*
           if-no-files-found: error
           retention-days: 7

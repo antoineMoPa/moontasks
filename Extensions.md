@@ -4,7 +4,7 @@ A pane of the window can be a script. Three are built into `moon`, out of
 [extensions/](extensions/): `files` browses the project's folders; `docker` lists docker's
 containers, to start, stop and restart them, open a shell in one, or follow its logs - or the
 logs of every running container at once; and `users` (`Tools › Users`) lists who is in this
-machine's moon server - every pass key and browser login, with the address it last came from -
+machine's moon server - every pass key, with the address it last came from -
 to kick one out, or everyone at once by making a new secret. Any `.rhai` file in
 `~/.moontasks/extensions/` is another, offered in the command palette (`⌘⇧P`) under its file
 name.

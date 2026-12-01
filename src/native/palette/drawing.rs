@@ -3,7 +3,6 @@
 //! what moon puts in it.
 
 use egui::{Color32, Key, RichText, vec2};
-#[cfg(not(target_arch = "wasm32"))]
 use egui_command_palette::Choice;
 use egui_command_palette::{LineAccessory, Row, Section, SectionHeader, View};
 
@@ -117,7 +116,6 @@ pub(super) fn row_of(command: &Command) -> Row {
 
 /// The colour each agent is written in on a quick task's row, so the row says which agent it
 /// starts before it is read.
-#[cfg(not(target_arch = "wasm32"))]
 const AGENT_INKS: &[(crate::api::AgentKind, Color32)] = &[
     (
         crate::api::AgentKind::Claude,
@@ -143,11 +141,9 @@ const AGENT_INKS: &[(crate::api::AgentKind, Color32)] = &[
 
 /// The colour every harness of the person's is written in - see [`crate::harnesses`]: one
 /// for all of them, apart from each agent's.
-#[cfg(not(target_arch = "wasm32"))]
 const HARNESS_INK: Color32 = Color32::from_rgb(0x8f, 0xc9, 0xb4);
 
 /// The colour of what a quick task starts with.
-#[cfg(not(target_arch = "wasm32"))]
 fn ink_of(start: &crate::native::board::quick_task::QuickStart) -> Color32 {
     use crate::native::board::quick_task::QuickStart;
     match start {
@@ -163,7 +159,6 @@ fn ink_of(start: &crate::native::board::quick_task::QuickStart) -> Color32 {
 /// The row of a quick task made out of what was typed - see
 /// [`crate::native::board::quick_task`]: the agent it starts with named in its colour, so it
 /// reads as something other than the window's commands, and a chip per agent at its end.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn quick_task_row(
     task: &crate::native::board::quick_task::QuickTask,
     command: &Command,
@@ -191,7 +186,6 @@ pub(super) fn quick_task_row(
 
 /// A quick task's row in the palette's history - see [`super::history`]: the agent's dot, the
 /// title, and the agent named in its colour.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn quick_task_entry_row(
     title: &str,
     start: &crate::native::board::quick_task::QuickStart,
@@ -241,10 +235,7 @@ pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
     if !app.model.palette.is_open() {
         // Put away by its own box - a press elsewhere - which knows nothing of the line of
         // shell under it.
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            app.model.palette.shell = None;
-        }
+        app.model.palette.shell = None;
         return;
     }
     history::take_escape(app, ctx);
@@ -275,13 +266,9 @@ pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
         app.model.palette.open_section(to);
     }
     // Only the command list takes a line of shell: the searches look for what is typed.
-    #[cfg(not(target_arch = "wasm32"))]
     let shell_line = super::shell::typed_line(app)
         .filter(|_| app.model.palette.mode == PaletteMode::Commands)
         .map(ToOwned::to_owned);
-    #[cfg(target_arch = "wasm32")]
-    let shell_line: Option<String> = None;
-    #[cfg(not(target_arch = "wasm32"))]
     super::shell::follow_query(app);
     match app.model.palette.mode {
         PaletteMode::Rename | PaletteMode::Places | PaletteMode::CodeActions => {}
@@ -311,7 +298,6 @@ pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
     let on_first_row = app.model.palette.input.highlighted() == 0;
     let entry_run = history::take_keys(app, ctx, &entries, on_first_row);
     // ⌘Enter on a line of shell opens it in a shell of its own.
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(line) = &shell_line
         && entry_run.is_none()
         && ctx.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, Key::Enter))
@@ -344,7 +330,6 @@ pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
     let switched_to = line.switched_to;
     remember_highlight(app, &listed);
     let entry_clicked = history::draw(app, ctx, &entries);
-    #[cfg(not(target_arch = "wasm32"))]
     super::shell::draw_output(app, ctx);
 
     if let Some(index) = entry_run.or(entry_clicked) {
@@ -364,7 +349,6 @@ pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
     // A name typed from `/` or `~` is a path of the disk, which the file picker browses and
     // completes - the finder only searches the repo. A file for a task's card stays a file
     // of the repo.
-    #[cfg(not(target_arch = "wasm32"))]
     if app.model.palette.mode == PaletteMode::Files
         && app.model.palette.files_link_to_task.is_none()
         && crate::native::file_picker::names_the_disk(app.model.palette.query())
@@ -373,7 +357,6 @@ pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
         app.pick_file_to_edit_from(&typed);
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some((row, choice)) = shown.choice_clicked {
         app.model.palette.dismiss();
         app.pending_action = Some(super::sections::task_started_from_chip(
@@ -382,7 +365,6 @@ pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
         return;
     }
     // Enter on a line of shell runs it under the palette, which its row keeps open.
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(line) = &shell_line
         && shown.chosen.is_some()
     {

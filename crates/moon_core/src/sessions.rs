@@ -1,5 +1,5 @@
-//! Opening a session on a repo: what a window, a browser, a shell's `moon agent start` or
-//! `moon tui` holds while it works there - the review it is looking at, and the agents and
+//! Opening a session on a repo: what a window or a shell's `moon agent start`
+//! holds while it works there - the review it is looking at, and the agents and
 //! shells it starts, which run in the session's name.
 
 use std::{collections::HashMap, path::PathBuf};
@@ -15,7 +15,7 @@ pub fn open_session(state: &AppState, request: OpenSessionRequest) -> Result<Ses
     open_session_for_profile(state, request, None)
 }
 
-/// Browser reviews keep selection and comments within the admitted person's profile.
+/// Reviews over HTTP keep selection and comments within the admitted person's profile.
 pub fn open_session_for_profile(
     state: &AppState,
     request: OpenSessionRequest,
@@ -48,7 +48,6 @@ pub fn open_session_for_profile(
         .inner
         .lock()
         .map_err(|_| anyhow!("state lock poisoned"))?;
-    guard.home_repo.get_or_insert_with(|| repo_path.clone());
     match guard.sessions.get_mut(&session_id) {
         Some(session) => {
             session.repo_path = repo_path;

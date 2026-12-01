@@ -1,12 +1,11 @@
 //! Who the server has let in, and who it no longer does - what `Tools › Users` shows and acts on.
 //!
 //! A pass key is checked by its MAC alone - see [`crate::pass_keys`] - so on its own the server
-//! knows nothing of who holds one. This is what it comes to know: every key and browser session
+//! knows nothing of who holds one. This is what it comes to know: every key
 //! a request has shown since the server started, by id, with the address the last one came
 //! from and when. And what it is told: the ids kicked out, which the MAC would still admit and
 //! so are refused here; and kicking everyone out, which is a new secret - see
-//! [`PassKeys::renewed_at`] - after which nothing made under the old one reads as a key,
-//! ticket or session.
+//! [`PassKeys::renewed_at`] - after which nothing made under the old one reads as a key.
 //!
 //! Kicked ids are kept in a file beside the secret, so a kick outlives the server. A new secret
 //! empties the file: nothing made under the old one is admitted anyway.
@@ -40,35 +39,21 @@ use crate::pass_keys::PassKeys;
 const KICKED_SUFFIX: &str = "kicked";
 
 const KEY_PREFIX: &str = "key:";
-const BROWSER_PREFIX: &str = "browser:";
+/// What a browser's login was written with while the server had a page to log in to. Such a
+/// line may still be in the file of kicked ids, and names nobody who could come back.
+const OLD_BROWSER_PREFIX: &str = "browser:";
 
-/// A user of the server, by what it shows: the id of its pass key, or of its browser session -
-/// see [`PassKeys::admitted_key_id`] and [`PassKeys::admitted_browser_session_id`]. Never the
-/// key or the session itself: an id names one and cannot be used in its place, so it can be
-/// listed, kept in a file, and named in a route.
+/// A user of the server, by what it shows: the id of its pass key - see
+/// [`PassKeys::admitted_key_id`]. Never the key itself: an id names one and cannot be used in
+/// its place, so it can be listed, kept in a file, and named in a route.
 ///
-/// Written `key:<id>` or `browser:<id>`, which is how it travels and is kept.
+/// Written `key:<id>`, which is how it travels and is kept.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum UserId {
-    PassKey(String),
-    BrowserSession(String),
-}
-
-impl UserId {
-    fn kind(&self) -> UserKind {
-        match self {
-            Self::PassKey(_) => UserKind::PassKey,
-            Self::BrowserSession(_) => UserKind::Browser,
-        }
-    }
-}
+pub(crate) struct UserId(pub(crate) String);
 
 impl fmt::Display for UserId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::PassKey(id) => write!(f, "{KEY_PREFIX}{id}"),
-            Self::BrowserSession(id) => write!(f, "{BROWSER_PREFIX}{id}"),
-        }
+        write!(f, "{KEY_PREFIX}{}", self.0)
     }
 }
 
@@ -76,13 +61,10 @@ impl FromStr for UserId {
     type Err = anyhow::Error;
 
     fn from_str(written: &str) -> Result<Self> {
-        if let Some(id) = written.strip_prefix(KEY_PREFIX) {
-            return Ok(Self::PassKey(id.to_string()));
+        match written.strip_prefix(KEY_PREFIX) {
+            Some(id) => Ok(Self(id.to_string())),
+            None => bail!("{written:?} is no user id: one is `key:<id>`"),
         }
-        if let Some(id) = written.strip_prefix(BROWSER_PREFIX) {
-            return Ok(Self::BrowserSession(id.to_string()));
-        }
-        bail!("{written:?} is no user id: one is `key:<id>` or `browser:<id>`")
     }
 }
 
@@ -100,15 +82,6 @@ impl<'de> Deserialize<'de> for UserId {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum UserKind {
-    /// A native window, `curl`, or an extension: `Authorization: Bearer <pass key>`.
-    PassKey,
-    /// A logged-in browser: the session in its cookie.
-    Browser,
-}
-
 /// What `GET /api/users` answers with, last seen first.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct UserList {
@@ -118,11 +91,10 @@ pub(crate) struct UserList {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct User {
     pub(crate) id: UserId,
-    pub(crate) kind: UserKind,
     /// Where the last request came from.
     pub(crate) ip: IpAddr,
-    /// What the last request said it was made by, when it said: a browser's name and version,
-    /// `curl`, the window's HTTP client. Said by the client, so a hint at who is who and no
+    /// What the last request said it was made by, when it said: `curl`, the window's HTTP
+    /// client. Said by the client, so a hint at who is who and no
     /// proof of it.
     pub(crate) user_agent: Option<String>,
     /// Unix seconds.
@@ -132,7 +104,7 @@ pub(crate) struct User {
     pub(crate) kicked: bool,
     /// Whether this is the user asking for the list.
     pub(crate) you: bool,
-    /// The GitHub login this key or browser signed in with, when it has.
+    /// The GitHub login this key signed in with, when it has.
     #[serde(default)]
     pub(crate) github_login: Option<String>,
     /// The Unix user that person's shells and agents run as, on a server that gives each
@@ -151,7 +123,7 @@ struct Seen {
     requests: u64,
 }
 
-/// Whether a request whose key or session the secret admits goes on to its route.
+/// Whether a request whose key the secret admits goes on to its route.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Admission {
     In,
@@ -205,8 +177,8 @@ impl Users {
         self.lock().keys.clone()
     }
 
-    /// A request from `user` at `ip`, saying it is made by `user_agent`, came in with a key or
-    /// session the secret admits: whether it goes on. Seen either way, so a kicked key still
+    /// A request from `user` at `ip`, saying it is made by `user_agent`, came in with a key the
+    /// secret admits: whether it goes on. Seen either way, so a kicked key still
     /// knocking shows as such.
     pub(crate) fn let_in(
         &self,
@@ -257,7 +229,6 @@ impl Users {
                     github_login,
                     unix_user,
                     id: id.clone(),
-                    kind: id.kind(),
                     ip: seen.ip,
                     user_agent: seen.user_agent.clone(),
                     first_seen: seen.first_seen,
@@ -292,9 +263,9 @@ impl Users {
         Ok(())
     }
 
-    /// A new secret in place of the old: every key, ticket and browser session there was stops
-    /// working, this request's included. Everyone seen so far is marked kicked, since that is
-    /// what they are; the file of kicks is emptied, since the ids it held cannot come back.
+    /// A new secret in place of the old: every key there was stops working, this request's
+    /// included. Everyone seen so far is marked kicked, since that is what they are; the file of
+    /// kicks is emptied, since the ids it held cannot come back.
     pub(crate) fn kick_everyone(&self) -> Result<()> {
         let mut shared = self.lock();
         self.profiles.forget_all_admissions()?;
@@ -349,7 +320,7 @@ fn read_kicked(path: &Path) -> Result<HashSet<UserId>> {
     };
     written
         .lines()
-        .filter(|line| !line.trim().is_empty())
+        .filter(|line| !line.trim().is_empty() && !line.starts_with(OLD_BROWSER_PREFIX))
         .map(|line| {
             line.parse()
                 .with_context(|| format!("{} holds a line that is no user id", path.display()))
@@ -437,7 +408,7 @@ async fn end_everything_of_off_the_async_workers(
     tokio::task::spawn_blocking(move || end_everything_of(&state, &people)).await?
 }
 
-/// `POST /api/users/kick-all`: a new secret, so no key or login there was works any more -
+/// `POST /api/users/kick-all`: a new secret, so no key there was works any more -
 /// the asker's included, which is the point: the asker makes itself a new key on the machine.
 pub(super) async fn kick_everyone(
     State(users): State<Users>,
@@ -467,20 +438,16 @@ mod tests {
     const LOCALHOST: IpAddr = IpAddr::V4(std::net::Ipv4Addr::LOCALHOST);
 
     fn seen_key(users: &Users, id: &str) -> UserId {
-        let user = UserId::PassKey(id.to_string());
+        let user = UserId(id.to_string());
         assert_eq!(users.let_in(&user, LOCALHOST, None), Admission::In);
         user
     }
 
     #[test]
-    fn a_user_id_is_written_and_read_back_as_its_kind_and_id() {
-        for (id, written) in [
-            (UserId::PassKey("abc".to_string()), "key:abc"),
-            (UserId::BrowserSession("xyz".to_string()), "browser:xyz"),
-        ] {
-            assert_eq!(id.to_string(), written);
-            assert_eq!(written.parse::<UserId>().expect("expected an id"), id);
-        }
+    fn a_user_id_is_written_and_read_back() {
+        let id = UserId("abc".to_string());
+        assert_eq!(id.to_string(), "key:abc");
+        assert_eq!("key:abc".parse::<UserId>().expect("expected an id"), id);
         assert!("abc".parse::<UserId>().is_err());
     }
 
@@ -504,11 +471,22 @@ mod tests {
     }
 
     #[test]
+    fn a_kicked_browser_login_an_older_moon_wrote_is_skipped() {
+        let secret = scratch("old-kicks");
+        Users::kept_at(&secret).expect("expected users");
+        fs::write(kicked_path(&secret), "browser:old\nkey:one\n").expect("expected a file");
+
+        let users = Users::kept_at(&secret).expect("expected the old file to be read");
+
+        assert!(users.is_kicked(&UserId("one".to_string())));
+    }
+
+    #[test]
     fn only_someone_seen_can_be_kicked() {
         let users = Users::kept_at(&scratch("unseen")).expect("expected users");
 
         let refused = users
-            .kick(&UserId::PassKey("nobody".to_string()))
+            .kick(&UserId("nobody".to_string()))
             .expect_err("an unseen user cannot be kicked");
 
         assert!(refused.to_string().contains("key:nobody"), "got {refused}");

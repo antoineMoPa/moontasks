@@ -3,16 +3,12 @@
 
 use std::time::Duration;
 
-use reqwest::{
-    StatusCode,
-    blocking::Client,
-    header::{ACCEPT_ENCODING, AUTHORIZATION, COOKIE},
-};
+use reqwest::{StatusCode, blocking::Client, header::AUTHORIZATION};
 
 use super::{Served, serve, serve_with};
 use crate::{
     pass_keys::{PassKeys, of_this_test_run},
-    server::users::{User, UserId, UserKind, UserList, Users},
+    server::users::{User, UserId, UserList, Users},
 };
 
 /// The one route that answers the layer alone: a request that only makes its sender a user.
@@ -57,41 +53,16 @@ fn kick(served: &Served, id: &str) -> reqwest::blocking::Response {
 }
 
 #[test]
-fn the_list_shows_each_key_and_browser_login_with_its_address_and_marks_the_asker() {
+fn the_list_shows_each_key_with_its_address_and_marks_the_asker() {
     let served = serve("users-list");
     let other_key = of_this_test_run().generate();
     assert_eq!(knock_with_key(&served, &other_key), StatusCode::NO_CONTENT);
-    let session = of_this_test_run().browser_session();
-    let browsed = bare_client()
-        .get(format!("{}{CHECK}", served.base_url))
-        .header(COOKIE, format!("moon_pass_key={session}"))
-        .send()
-        .expect("failed to ask")
-        .status();
-    assert_eq!(browsed, StatusCode::NO_CONTENT);
 
     let users = users_of(&served);
 
     let you: Vec<&User> = users.iter().filter(|user| user.you).collect();
     assert_eq!(you.len(), 1, "one asker: {users:?}");
-    assert_eq!(you[0].kind, UserKind::PassKey);
-    let kinds: Vec<UserKind> = users.iter().map(|user| user.kind).collect();
-    assert_eq!(
-        kinds
-            .iter()
-            .filter(|kind| **kind == UserKind::PassKey)
-            .count(),
-        2,
-        "the asker and the other key: {users:?}"
-    );
-    assert_eq!(
-        kinds
-            .iter()
-            .filter(|kind| **kind == UserKind::Browser)
-            .count(),
-        1,
-        "the browser: {users:?}"
-    );
+    assert_eq!(users.len(), 2, "the asker and the other key: {users:?}");
     assert!(
         users
             .iter()
@@ -100,7 +71,7 @@ fn the_list_shows_each_key_and_browser_login_with_its_address_and_marks_the_aske
     );
     // An id names a key without being one: nothing listed lets anyone in.
     for user in &users {
-        let (UserId::PassKey(id) | UserId::BrowserSession(id)) = &user.id;
+        let UserId(id) = &user.id;
         assert_eq!(knock_with_key(&served, id), StatusCode::UNAUTHORIZED);
     }
 }
@@ -144,62 +115,6 @@ fn a_kicked_key_is_refused_from_then_on_and_shows_as_kicked() {
             .expect("failed to ask")
             .status(),
         StatusCode::NO_CONTENT
-    );
-}
-
-/// A browser whose login was kicked is shown the login page at `/moon/`, saying so, rather
-/// than the window - which could ask the server for nothing, and has nowhere to paste a key.
-#[test]
-fn a_kicked_browser_login_is_shown_the_login_page_in_place_of_the_window() {
-    let served = serve("users-kick-browser");
-    let session = of_this_test_run().browser_session();
-    let cookie = format!("moon_pass_key={session}");
-    let page = format!("{}/moon/?repo=%2Fsomewhere&frame=shell", served.base_url);
-    let window = bare_client()
-        .get(&page)
-        .header(COOKIE, &cookie)
-        .header(ACCEPT_ENCODING, "gzip")
-        .send()
-        .expect("failed to ask for the page");
-    assert_eq!(window.status(), StatusCode::OK, "logged in: the window");
-    // The window's first request is what makes the browser a user the server has seen.
-    let knocked = bare_client()
-        .get(format!("{}{CHECK}", served.base_url))
-        .header(COOKIE, &cookie)
-        .send()
-        .expect("failed to ask")
-        .status();
-    assert_eq!(knocked, StatusCode::NO_CONTENT);
-    let browser = users_of(&served)
-        .into_iter()
-        .find(|user| user.kind == UserKind::Browser)
-        .expect("the browser was seen")
-        .id;
-
-    assert_eq!(
-        kick(&served, &browser.to_string()).status(),
-        StatusCode::NO_CONTENT
-    );
-
-    let login = bare_client()
-        .get(&page)
-        .header(COOKIE, &cookie)
-        .header(ACCEPT_ENCODING, "gzip")
-        .send()
-        .expect("failed to ask for the page");
-    assert_eq!(login.status(), StatusCode::UNAUTHORIZED);
-    let login = login.text().expect("expected a page");
-    assert!(
-        login.contains("name=\"pass_key\""),
-        "the login page: {login}"
-    );
-    assert!(
-        login.contains("kicked out"),
-        "the login page says the login was kicked: {login}"
-    );
-    assert!(
-        login.contains("action=\"/moon/login?repo=%2Fsomewhere&amp;frame=shell\""),
-        "a new key brings the browser back to the same repo and frame: {login}"
     );
 }
 
@@ -255,4 +170,3 @@ fn kicking_everyone_is_a_new_secret_that_refuses_every_old_key_and_admits_new_on
     assert_eq!(knock_with_key(&served, &renewed), StatusCode::NO_CONTENT);
     let _ = std::fs::remove_file(&secret);
 }
-

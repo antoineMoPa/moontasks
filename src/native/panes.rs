@@ -43,9 +43,7 @@ pub(crate) enum PaneKind {
     Settings,
     /// Every message the window has posted, the way emacs keeps a `*Messages*` buffer.
     Messages,
-    /// A pane a script draws - see [`crate::extensions`]. Not in a browser, where there is no
-    /// machine of the project's for a script to run on.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// A pane a script draws - see [`crate::extensions`].
     Extension,
     /// An agent's visualization, drawn by the system's webview - see
     /// [`crate::native::visualizations`].
@@ -136,7 +134,6 @@ pub(crate) enum Pane {
     Messages,
     /// A pane one of the extensions draws, by the extension's name. What the script holds is
     /// not kept with the layout: a pane put back by the next run starts its script over.
-    #[cfg(not(target_arch = "wasm32"))]
     Extension {
         name: String,
     },
@@ -179,7 +176,6 @@ impl PaneKind {
     pub(crate) fn takes_every_key(self) -> bool {
         match self {
             Self::Terminal => true,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::Extension => true,
             // The applications on the server's desktop, as a shell's program is.
             Self::Display => true,
@@ -204,7 +200,6 @@ impl Pane {
             Self::Project => PaneKind::Project,
             Self::Settings => PaneKind::Settings,
             Self::Messages => PaneKind::Messages,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::Extension { .. } => PaneKind::Extension,
             Self::Visualization { .. } => PaneKind::Visualization,
             Self::Conversation { .. } => PaneKind::Conversation,
@@ -251,7 +246,6 @@ impl Pane {
             Self::Project => "project".to_string(),
             Self::Settings => "settings".to_string(),
             Self::Messages => "messages".to_string(),
-            #[cfg(not(target_arch = "wasm32"))]
             Self::Extension { name } => name.clone(),
             Self::Visualization { fragment_path } => {
                 crate::visualizations::title_of(std::path::Path::new(fragment_path))
@@ -343,7 +337,6 @@ impl Pane {
             Self::Project => Some(OpenPaneRequest::Project),
             Self::Settings => Some(OpenPaneRequest::Settings),
             Self::Messages => Some(OpenPaneRequest::Messages),
-            #[cfg(not(target_arch = "wasm32"))]
             Self::Extension { name } => Some(OpenPaneRequest::Extension { name: name.clone() }),
             Self::Agents
             | Self::NewTask { .. }
@@ -356,7 +349,6 @@ impl Pane {
     }
 
     /// Whether this pane is the one of a particular extension.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn runs_extension(&self, name: &str) -> bool {
         matches!(self, Self::Extension { name: open } if open == name)
     }
@@ -432,16 +424,13 @@ pub(crate) enum OpenPaneRequest {
         line: usize,
     },
     /// A file of the repo nothing is at yet: the tab opens empty, and its first save is what
-    /// creates the file. How `moon edit` of a path with no file at it arrives, which a
-    /// browser's window is never reached by.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// creates the file. How `moon edit` of a path with no file at it arrives.
     NewFile {
         session_id: String,
         file_path: String,
     },
     /// A file with no name: the tab opens empty, and its first save asks where to put it.
     /// `placeholder_path` is only what the tab is called until then.
-    #[cfg(not(target_arch = "wasm32"))]
     UntitledFile {
         session_id: String,
         placeholder_path: String,
@@ -470,7 +459,6 @@ pub(crate) enum OpenPaneRequest {
     /// Everything the window has said.
     Messages,
     /// One of the extensions, by name.
-    #[cfg(not(target_arch = "wasm32"))]
     Extension {
         name: String,
     },
@@ -695,14 +683,11 @@ impl PaneView<Pane> for App {
             } => {
                 let terminal_id = terminal_id.clone();
                 // A Minerve started for this window is drawn with minerve's own view.
-                #[cfg(not(target_arch = "wasm32"))]
                 if *command == Some(AgentKind::Minerve)
                     && crate::native::minerve_pane::draw(self, ui, &terminal_id)
                 {
                     return;
                 }
-                #[cfg(target_arch = "wasm32")]
-                let _ = command;
                 self.draw_terminal(ui, pane_id, &terminal_id);
             }
             Pane::File {
@@ -739,7 +724,6 @@ impl PaneView<Pane> for App {
             Pane::Project => crate::native::project_pane::draw(self, ui),
             Pane::Settings => crate::native::settings_pane::draw(self, ui),
             Pane::Messages => crate::native::messages::draw(self, ui),
-            #[cfg(not(target_arch = "wasm32"))]
             Pane::Extension { .. } => crate::native::extension_pane::draw(self, ui, pane_id),
             Pane::Visualization { .. } => crate::native::webview_pane::draw(self, ui, pane_id),
             Pane::Conversation { terminal_id } => {
@@ -779,12 +763,9 @@ impl PaneView<Pane> for App {
     /// Room at the left of the app header for the window's traffic lights, which float over it
     /// now that the window has no title bar of its own.
     fn tab_strip_start(&mut self, ui: &mut Ui, _frame: FrameId, primary: bool) {
-        #[cfg(not(target_arch = "wasm32"))]
         if primary {
             ui.add_space(crate::native::desktop::traffic_lights_inset(ui.ctx()));
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = (ui, primary);
     }
 
     /// The light/dark switch, on the tab strip that doubles as the app header.
@@ -798,28 +779,11 @@ impl PaneView<Pane> for App {
 impl App {
     /// The controls of the whole window, at the end of the top-left frame's strip.
     fn window_controls(&mut self, ui: &mut Ui) {
-        // On a phone the strip's own controls are all one size, the height of its tab.
-        // (Not read from the frames' style: they are lent out to the draw this is called from.)
-        let phone_height = crate::native::workspace::in_a_phone_window(ui.ctx())
-            .then_some(crate::native::workspace::PHONE_TAB_HEIGHT);
-        #[cfg(target_arch = "wasm32")]
-        if let Some(height) = phone_height {
-            let mut picked = Vec::new();
-            crate::native::menu::bar::hamburger(
-                ui,
-                vec2(height, height),
-                &self.tab_entries_for_strip,
-                &self.model.project,
-                self.applications_offered(),
-                &mut picked,
-            );
-            self.apply_menu_actions(picked);
-        }
         // The bundled fonts have no sun or moon glyph, so the switch is drawn rather than
         // typeset - see the glyph test in `ui_tests`.
         let palette = self.palette_of();
         let next = self.model.theme.toggled();
-        if theme_switch(ui, self.model.theme, &palette, phone_height)
+        if theme_switch(ui, self.model.theme, &palette)
             .on_hover_text(format!("switch to {} (⌘J)", next.label()))
             .clicked()
         {
@@ -829,19 +793,8 @@ impl App {
 }
 
 /// The light/dark switch: a moon in light mode, a sun in dark mode.
-fn theme_switch(
-    ui: &mut Ui,
-    theme: ThemeMode,
-    palette: &Palette,
-    phone_height: Option<f32>,
-) -> Response {
-    // Drawn larger, in a square the height of the strip, where a thumb is to hit it.
-    let scale = phone_height.map_or(1.0, |height| height / 18.0);
-    let size = match phone_height {
-        Some(height) => vec2(height, height),
-        None => vec2(17.0, 15.0),
-    };
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+fn theme_switch(ui: &mut Ui, theme: ThemeMode, palette: &Palette) -> Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(17.0, 15.0), Sense::click());
     let response = widgets::clickable(response);
     if !ui.is_rect_visible(rect) {
         return response;
@@ -854,18 +807,15 @@ fn theme_switch(
     };
     let center = rect.center();
     match theme {
-        ThemeMode::Light => draw_moon(ui.painter(), center, 5.5 * scale, ink, palette.header_bg),
+        ThemeMode::Light => draw_moon(ui.painter(), center, 5.5, ink, palette.header_bg),
         ThemeMode::Dark => {
-            ui.painter().circle_filled(center, 3.5 * scale, ink);
+            ui.painter().circle_filled(center, 3.5, ink);
             for step in 0..8 {
                 let angle = std::f32::consts::TAU * step as f32 / 8.0;
                 let direction = vec2(angle.cos(), angle.sin());
                 ui.painter().line_segment(
-                    [
-                        center + direction * 5.0 * scale,
-                        center + direction * 7.0 * scale,
-                    ],
-                    Stroke::new(scale.max(1.0), ink),
+                    [center + direction * 5.0, center + direction * 7.0],
+                    Stroke::new(1.0, ink),
                 );
             }
         }

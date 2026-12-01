@@ -4,17 +4,11 @@
 //! the only pinentry many machines have is a terminal one, so the passphrase prompt needs a
 //! terminal to appear on. See [`crate::terminal::TerminalProgram::LoginShell`].
 
-// Reading the repo and running in it are the server's: the window in a browser only has the
-// types it is told about them in.
-#[cfg(not(target_arch = "wasm32"))]
 mod repo_side;
-#[cfg(not(target_arch = "wasm32"))]
 mod staging_everything;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use staging_everything::stage_every_unstaged_path;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use repo_side::{
     commit_run_outcome, commit_run_outcome_personal, commit_state, start_commit_run,
     start_commit_run_personal,

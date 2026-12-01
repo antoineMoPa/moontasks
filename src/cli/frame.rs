@@ -1,7 +1,4 @@
 //! The three frames a window opens on, and the words each goes by.
-//!
-//! Apart from [`super::command`] because the window in a browser is one of these frames too,
-//! and it has no command line to be started from.
 
 /// What the window opens on, which is the whole difference between the three windows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,7 +17,6 @@ pub(crate) const FRAMES: &[Frame] = &[Frame::Tasks, Frame::Review, Frame::Shell]
 /// The same three in the order a window offers to open another one, which is not the order
 /// they are written about in: the board comes first, because a new window is usually a new
 /// piece of work rather than a second look at this one.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const NEW_WINDOW_FRAMES: &[Frame] = &[Frame::Tasks, Frame::Review, Frame::Shell];
 
 /// The one executable all of this is: the three windows, the server behind them, and the
@@ -34,7 +30,6 @@ pub(crate) use moon_core::PROGRAM;
 /// `moon`, which the OS resolves before starting it, so not even the name it was started
 /// under says which window was asked for. What a bundle *can* carry is `LSEnvironment`, so
 /// that is where its window is written; see [`crate::native::launchers`].
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const FRAME_ENV: &str = "MOON_FRAME";
 
 /// Everything that differs between the three frames in name and wording, kept in one place so
@@ -47,11 +42,9 @@ struct FrameProgram {
     /// launcher files, and its bundle identifier.
     slug: &'static str,
     /// The name a desktop launcher shows: the one the OS puts under the icon. This and the
-    /// next are only read by the launchers and the CLI's help, which a browser has neither of.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    /// next are only read by the launchers and the CLI's help.
     display_name: &'static str,
     /// What the window opens on, as one line of prose, for the CLI's help.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     opens: &'static str,
     /// How the launch screen asks which repo to open.
     asks_for_repo: &'static str,
@@ -69,7 +62,6 @@ struct FrameProgram {
     /// a window does when the folder it was started in is in no repo: a shell and a task
     /// board just open on it, and a review - which is made entirely out of what git knows -
     /// asks for a repo instead. Only a command line has a folder it was started in.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     opens_without_a_repo: bool,
 }
 
@@ -139,13 +131,11 @@ impl Frame {
     }
 
     /// The name a desktop launcher shows: the one the OS puts under the icon.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn display_name(self) -> &'static str {
         self.entry().display_name
     }
 
     /// What the window opens on, as one line of prose.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn opens(self) -> &'static str {
         self.entry().opens
     }
@@ -177,7 +167,6 @@ impl Frame {
     }
 
     /// Whether this frame is any use in a folder git knows nothing about.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn opens_without_a_repo(self) -> bool {
         self.entry().opens_without_a_repo
     }
@@ -192,7 +181,6 @@ impl Frame {
 
 /// The frame a word names, for the word after `moon` and for what a launcher wrote in the
 /// environment - they are the same word.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn frame_named(name: &str) -> Option<Frame> {
     FRAME_PROGRAMS
         .iter()

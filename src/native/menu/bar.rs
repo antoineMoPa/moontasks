@@ -1,6 +1,5 @@
-//! The menu bar the window draws for itself, along its top: in a browser, whose own bar is
-//! the browser's, and in a window that is its machine's desktop - `moon desktop` - where no
-//! system is there to draw one.
+//! The menu bar a window that is its machine's desktop - `moon desktop` - draws for itself,
+//! along its top, where no system is there to draw one.
 //!
 //! The same menus as the macOS bar in the parent module, less the items that act on the
 //! machine the window runs on - new windows, restarting, launchers - which a page has no
@@ -8,8 +7,7 @@
 //! only the commands each target has set, the way the palette does.
 //!
 //! A chord written beside an item is the one its keyboard binding has, so the bar doubles as
-//! the place to learn them - the browser keeps a few for itself (⌘T, ⌘W, ⌘N), which is why
-//! the tab items are here at all.
+//! the place to learn them.
 
 use egui::Ui;
 
@@ -38,7 +36,6 @@ pub(crate) fn draw(
     palette: &Palette,
     project: &ProjectConfig,
     applications: ApplicationsOffered<'_>,
-    #[cfg(target_arch = "wasm32")] account_label: &str,
 ) -> Vec<MenuAction> {
     let mut picked = Vec::new();
     egui::Panel::top(BAR_ID)
@@ -50,26 +47,12 @@ pub(crate) fn draw(
                 .inner_margin(egui::Margin {
                     left: 4,
                     right: 4,
-                    top: if cfg!(target_arch = "wasm32") { 4 } else { 2 },
+                    top: 2,
                     bottom: 2,
                 }),
         )
         .show(ui, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
-                #[cfg(target_arch = "wasm32")]
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .button(account_label)
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .clicked()
-                    {
-                        picked.push(MenuAction::ShowWebAccount);
-                    }
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        menus(ui, project, applications, &mut picked);
-                    });
-                });
-                #[cfg(not(target_arch = "wasm32"))]
                 menus(ui, project, applications, &mut picked);
             });
         });
@@ -108,14 +91,10 @@ fn menus(
         picked.push(MenuAction::ListApplications);
     }
     ui.menu_button("File", |ui| {
-        // Picked with the window's picker - see `crate::native::file_picker`. A browser's
-        // window does not open a file by picking yet.
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            item(ui, "New File", None, MenuAction::NewFile, picked);
-            item(ui, "Open File…", None, MenuAction::OpenFile, picked);
-            ui.separator();
-        }
+        // Picked with the window's picker - see `crate::native::file_picker`.
+        item(ui, "New File", None, MenuAction::NewFile, picked);
+        item(ui, "Open File…", None, MenuAction::OpenFile, picked);
+        ui.separator();
         item(
             ui,
             "Find File…",
@@ -184,11 +163,6 @@ fn menus(
             picked,
         );
         // The page's alone: a window that is no page has no account to manage.
-        #[cfg(target_arch = "wasm32")]
-        {
-            ui.separator();
-            item(ui, "Account…", None, MenuAction::ShowWebAccount, picked);
-        }
     });
     ui.menu_button("Window", |ui| {
         item(
@@ -227,68 +201,6 @@ fn project_items(ui: &mut Ui, project: &ProjectConfig, picked: &mut Vec<MenuActi
     if !project.targets.is_empty() {
         ui.separator();
     }
-}
-
-/// A tab as the hamburger lists it.
-#[cfg(target_arch = "wasm32")]
-pub(crate) struct TabEntry {
-    pub(crate) pane_id: egui_frames::PaneId,
-    pub(crate) title: String,
-    /// Whether it is the tab in front of the frame the keyboard is in, which the menu leaves out.
-    pub(crate) in_front: bool,
-}
-
-/// The hamburger of a phone's tab strip, whose window has no room for the bar: every open tab,
-/// in the order `tabs` has them - a strip of tabs is mostly out of reach there - and then the
-/// bar's menus. A window wide enough for the bar has its tabs in its strips, and no hamburger.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn hamburger(
-    ui: &mut Ui,
-    size: egui::Vec2,
-    tabs: &[TabEntry],
-    project: &ProjectConfig,
-    applications: ApplicationsOffered<'_>,
-    picked: &mut Vec<MenuAction>,
-) {
-    // Painted rather than typed: no font is promised to have the glyph.
-    let (button, response) = ui.allocate_exact_size(size, egui::Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let ink = if response.hovered() {
-        ui.visuals().strong_text_color()
-    } else {
-        ui.visuals().text_color()
-    };
-    let reach = size.x * 0.27;
-    let gap = size.y * 0.25;
-    for line in 0..3 {
-        let y = button.center().y + (line as f32 - 1.0) * gap;
-        ui.painter().line_segment(
-            [
-                egui::pos2(button.center().x - reach, y),
-                egui::pos2(button.center().x + reach, y),
-            ],
-            egui::Stroke::new(1.5, ink),
-        );
-    }
-    egui::Popup::menu(&response).width(240.0).show(|ui| {
-        // Not the tab in front: there is nowhere to switch to from it, and its row would only
-        // push the others down.
-        for tab in tabs.iter().filter(|tab| !tab.in_front) {
-            let row = egui::Button::new(egui::RichText::new(&tab.title))
-                .min_size(egui::vec2(ui.available_width(), 28.0));
-            if ui.add(row).clicked() {
-                picked.push(MenuAction::FocusTab(tab.pane_id));
-                ui.close();
-            }
-        }
-        // Said rather than left blank, so a window with one tab does not look as though
-        // the list failed to load.
-        if tabs.iter().all(|tab| tab.in_front) {
-            ui.weak("no other tabs");
-        }
-        ui.separator();
-        menus(ui, project, applications, picked);
-    });
 }
 
 /// One item of a menu: its label, the chord of the binding that does the same thing when

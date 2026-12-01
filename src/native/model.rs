@@ -190,10 +190,6 @@ pub(crate) struct Model {
     pub(crate) connection: String,
     /// Set once a review is open, so the window picks up shells the server already has.
     pub(crate) adopt_shells_pending: bool,
-    /// Whether opening a review sets [`Self::adopt_shells_pending`]. A space built after the
-    /// window's first is on a server whose shells belong to the spaces already there, so
-    /// adopting them all would show a shell started in one space in every space built later.
-    pub(crate) adopts_shells_on_open: bool,
     /// The same, for the shell `moonshell` opens on: it needs a session to start in.
     pub(crate) open_shell_pending: bool,
     /// The arrangement the last run left behind, applied once the first review opens.
@@ -235,11 +231,9 @@ pub(crate) struct Model {
     /// an answer from the server arrives in the middle of.
     pub(crate) display_wants_showing: bool,
     /// The extensions open in tabs, keyed by the pane each one draws.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) extension_panes: HashMap<PaneId, crate::native::extension_pane::ExtensionPane>,
     /// Minerve's own view of each Minerve shell a tab shows, by terminal id - see
     /// [`crate::native::minerve_pane`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) minerve_views: crate::native::minerve_pane::MinerveViews,
     /// What the markdown renderer keeps between frames - loaded images above all - shared by
     /// every file pane that is previewing.
@@ -407,7 +401,7 @@ impl ProjectEditor {
 impl Model {
     /// The repo the window was launched on, once its review has answered - which is the repo
     /// the board's folder is in. `None` until then, and on a window that is still asking which
-    /// repo to open. Only asked by what reads that folder, which a browser's window never does.
+    /// repo to open.
     pub(crate) fn root_repo_path(&self) -> Option<std::path::PathBuf> {
         let payload = self.review_ref(&self.root_session_id)?.payload.as_ref()?;
         Some(std::path::PathBuf::from(&payload.repo_path))

@@ -28,7 +28,7 @@ pub(crate) use staging::{
     discard_hunk, discard_hunks, stage_all, stage_file, stage_hunk, stage_selection, unstage_file,
     unstage_hunk,
 };
-// Kept beside the wire types, since the window in a browser pages by it too.
+// Kept beside the wire types.
 pub(crate) use crate::api::HISTORY_COMMIT_PAGE_SIZE;
 
 use std::{collections::HashSet, path::Path};

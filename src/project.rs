@@ -8,14 +8,10 @@
 //! committed so everyone working on the repo gets the same commands and the same
 //! indentation.
 
-// The file is read and written, and its commands run, on the server's side: the window in a
-// browser only has the types it is told about them in.
-#[cfg(not(target_arch = "wasm32"))]
 mod repo_side;
 
 #[cfg(test)]
 pub(crate) use repo_side::write_project;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use repo_side::{run, session_commands, set_session_commands};
 
 use anyhow::{Result, bail};
@@ -31,7 +27,6 @@ pub(crate) const RESTART_RUN_COMMAND: &str = "@restart";
 /// else a shell's name is read. The window keeps one of these and types every build and run
 /// into it - see `App::run_project_command` - so the name is the same whichever of the
 /// commands opened it, and there is no number after it to tell one from the next.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const PROJECT_SHELL_NAME: &str = "Build terminal";
 
 /// What the Project menu runs of a target. The first two are the commands a target
@@ -233,7 +228,7 @@ impl ProjectConfig {
     /// The target whose items in the macOS menu bar carry the chords: the one run last, while
     /// the file still has it, and the first one until anything has run. The bar a window draws
     /// for itself has no chords for these.
-    #[cfg(any(all(target_os = "macos", not(target_arch = "wasm32")), test))]
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) fn target_to_repeat(&self, last_run: Option<&str>) -> Option<&BuildTarget> {
         last_run
             .and_then(|name| self.target(name))

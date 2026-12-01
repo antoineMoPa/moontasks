@@ -24,7 +24,6 @@ WORKFLOW="release.yml"
 # for each target.
 ARCHIVES=(
     "moontasks:moon"
-    "moontasks-tui:moon"
     "moon-mux:moon-mux"
 )
 TARGET_TRIPLES=(

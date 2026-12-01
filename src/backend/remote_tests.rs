@@ -723,8 +723,8 @@ fn a_wrong_pass_key_fails_at_connect_saying_how_to_get_one() {
     let _ = fs::remove_file(&other_secret);
 }
 
-/// A window hands a browser, or a person, a key of its own making - Tools › Open in Web and
-/// Generate Pass Key - and a key the far side minted lets a new window in.
+/// A window hands a person a key of its own making - Tools › Generate Pass Key - and a key the
+/// far side minted lets a new window in.
 #[test]
 fn a_minted_pass_key_lets_another_window_in() {
     let served = serve_a_repo("minted");
@@ -736,26 +736,6 @@ fn a_minted_pass_key_lets_another_window_in() {
     assert!(of_this_test_run().admits(&minted));
     RemoteBackend::connect(&served.base_url, minted)
         .expect("the minted key should let a window in");
-}
-
-/// Tools › Open in Web on a remote window opens a browser with a ticket the far side made,
-/// which that server's login redeems.
-#[test]
-fn a_minted_login_ticket_is_the_far_side_s() {
-    let served = serve_a_repo("minted-ticket");
-    let backend =
-        RemoteBackend::connect(&served.base_url, pass_key()).expect("expected to reach the server");
-
-    let ticket = backend
-        .mint_login_ticket(crate::pass_keys::OPEN_IN_WEB_TICKET_LIFETIME)
-        .expect("expected a ticket");
-
-    assert!(
-        crate::pass_keys::RedeemedTickets::default()
-            .redeem(&of_this_test_run(), &ticket)
-            .is_ok()
-    );
-    assert!(!of_this_test_run().admits(&ticket));
 }
 
 /// A file linked over the wire is on the card the next time the board is read, by the same

@@ -48,20 +48,10 @@ struct Shells {
 }
 
 /// Who a server's people are, by the Unix user each has on a server that gives them one - the
-/// profiles of the people who signed in to the HTTP server, for `moon serve`. A moon that
-/// serves nobody else, `moon tui`, knows nobody: see [`NobodyElse`].
+/// profiles of the people who signed in to the HTTP server, for `moon serve`.
 pub trait KnowsPeople: Send + Sync {
     /// The person the Unix user with this id was made for, if it was made for anybody.
     fn person_with_uid(&self, uid: u32) -> Result<Option<Person>>;
-}
-
-/// The people of a moon that serves only the person running it.
-pub struct NobodyElse;
-
-impl KnowsPeople for NobodyElse {
-    fn person_with_uid(&self, _uid: u32) -> Result<Option<Person>> {
-        Ok(None)
-    }
 }
 
 /// Who holds the server's shells, once the server has said - see
@@ -128,14 +118,6 @@ fn answer(
     // and on a shared server its socket is open to every process of the machine.
     stream.set_read_timeout(Some(ASKED_WITHIN))?;
     let ask = read_ask(&stream)?;
-    if let Ask::Attach {
-        terminal_id,
-        cols,
-        rows,
-    } = &ask
-    {
-        return attach_to_a_shell(stream, shells, terminal_id, *cols, *rows);
-    }
     let answer = answered(asker_of(&stream, shells).and_then(|asker| match &asker {
         Some(person) => crate::unix_users::as_user(person, || {
             answer_to(ask, applications, shells, Some(person))
@@ -259,48 +241,12 @@ fn answer_to(
                 Ok(Answer::Wired)
             }),
         },
-        // Answered before this, with the connection - see `attach_to_a_shell`.
-        Ask::Attach { .. } => Answer::Refused {
-            reason: "an attach is answered with its connection".to_string(),
-        },
         Ask::OpenFile { .. }
         | Ask::StillOpen { .. }
         | Ask::OpenShell { .. }
         | Ask::PickFile { .. } => Answer::Refused {
             reason: HAS_NO_WINDOW.to_string(),
         },
-    }
-}
-
-/// Hand one of the server's shells to whoever asked to attach to it - only its own Unix user:
-/// on a server that gives each person one, a shell is typed into as whoever it runs as, and
-/// attaching would be typing into somebody else's.
-fn attach_to_a_shell(
-    stream: UnixStream,
-    shells: Option<&Shells>,
-    terminal_id: &str,
-    cols: u16,
-    rows: u16,
-) -> Result<()> {
-    let held = match (shells, asker_of(&stream, shells)) {
-        (Some(shells), Ok(None)) => {
-            crate::api::mark_activity(&shells.state.last_activity);
-            super::attach::hold_a_shell_of(&shells.state.terminals, terminal_id)
-        }
-        (None, _) => Err(anyhow::anyhow!("this server answers nothing about agents")),
-        (_, Ok(Some(_))) => Err(anyhow::anyhow!(
-            "a shell of this server is attached to only by the user it runs as"
-        )),
-        (_, Err(error)) => Err(error),
-    };
-    match held {
-        Ok(held) => super::attach::serve_the_attachment(stream, held, cols, rows),
-        Err(error) => write_answer(
-            &stream,
-            &Answer::Refused {
-                reason: format!("{error:#}"),
-            },
-        ),
     }
 }
 
@@ -316,7 +262,7 @@ struct AskedBy<'asked> {
 impl AgentAsks for AskedBy<'_> {
     /// The agent comes up in the repo and unattended, as one a window is asked for does. The
     /// session it is started from is the asker's own on that repo, kept apart from every
-    /// browser's by being named after their Unix user - and the one on the repo that is
+    /// window's by being named after their Unix user - and the one on the repo that is
     /// nobody's, on a server that runs everything as itself.
     fn start(&self, repo_path: &str, task_id: &str, agent: AgentKind) -> Result<String> {
         let state = &self.shells.state;

@@ -5,20 +5,10 @@
 
 mod addresses;
 mod running;
-// The same methods either way: blocking reqwest and tungstenite in a program of its own, and
-// the browser's own requests and sockets in the build for the browser.
-#[cfg(target_arch = "wasm32")]
-pub(crate) mod rounds;
-#[cfg(not(target_arch = "wasm32"))]
-mod transport;
-#[cfg(target_arch = "wasm32")]
-#[path = "remote/transport_web.rs"]
 mod transport;
 
-// The server spells repo paths into the addresses it redirects to the same way.
 pub(crate) use addresses::urlencode;
 use addresses::websocket_url;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use transport::PASS_KEY_ENV_VAR;
 
 use std::path::Path;
@@ -63,7 +53,6 @@ impl Backend for RemoteBackend {
         false
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn connect_target(&self) -> Option<crate::backend::ConnectTarget> {
         Some(crate::backend::ConnectTarget {
             address: self.base_url.clone(),
@@ -71,20 +60,9 @@ impl Backend for RemoteBackend {
         })
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn mint_pass_key(&self) -> Result<String> {
         let minted: crate::api::PassKeyMinted = self.post_json("/api/pass-key", &json!({}))?;
         Ok(minted.pass_key)
-    }
-
-    fn mint_login_ticket(&self, lifetime: std::time::Duration) -> Result<String> {
-        let minted: crate::api::LoginTicketMinted = self.post_json(
-            "/api/login-ticket",
-            &crate::api::LoginTicketRequest {
-                lifetime_seconds: lifetime.as_secs(),
-            },
-        )?;
-        Ok(minted.ticket)
     }
 
     fn open_session(&self, request: OpenSessionRequest) -> Result<SessionOpened> {
@@ -184,7 +162,6 @@ impl Backend for RemoteBackend {
         )
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn place_file(&self, path: &str) -> Result<crate::api::folders::FilePlaced> {
         self.post_json(
             "/api/session/place-file",

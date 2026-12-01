@@ -430,7 +430,6 @@ fn users_lists_who_is_in_the_server_and_kicks_the_one_selected() {
         heard.shows("this pane") && heard.shows("in")
     });
     assert!(heard.shows("127.0.0.1"), "got {:?}", heard.texts());
-    assert!(heard.shows("pass key"), "got {:?}", heard.texts());
 
     // Act: onto the client's row - the one that is `in` - and kick.
     let client_row = heard.row_showing("in");
@@ -452,13 +451,12 @@ fn users_lists_who_is_in_the_server_and_kicks_the_one_selected() {
 fn users_shows_the_github_login_and_unix_user_of_a_user_who_signed_in() {
     use std::io::{Read, Write};
 
-    use crate::server::users::{User, UserId, UserKind, UserList};
+    use crate::server::users::{User, UserId, UserList};
 
     // Arrange: a stand-in for the server, answering every request with one signed-in user.
     let listing = serde_json::to_string(&UserList {
         users: vec![User {
-            id: UserId::BrowserSession("1".to_string()),
-            kind: UserKind::Browser,
+            id: UserId("1".to_string()),
             ip: [127, 0, 0, 1].into(),
             user_agent: None,
             first_seen: 0,

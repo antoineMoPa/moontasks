@@ -14,7 +14,6 @@ use crate::{
     palette_history::{HistoryEntry, HistoryRecord, HistoryThing},
 };
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::native::board::marks::Activity;
 
 use super::{Command, CommandAction, PaletteMode, commands_for, sections::marks_of, terms_of};
@@ -28,7 +27,6 @@ pub(super) const SEARCH_LABEL: &str = "history search:";
 
 /// How a quick task's agent is doing, as its entry says it, and the colour it says it in: the
 /// card's dot's - see [`crate::native::board::marks`].
-#[cfg(not(target_arch = "wasm32"))]
 const AGENT_STATES: [(Activity, &str, fn(&Palette) -> egui::Color32); 4] = [
     (Activity::Running, "working", |palette| palette.added),
     (Activity::Quiet, "waiting for you", |palette| {
@@ -178,7 +176,6 @@ enum HistoryRun {
     Action(CommandAction),
     /// A line of shell, put back on the query line and run under the palette - see
     /// [`super::shell`].
-    #[cfg(not(target_arch = "wasm32"))]
     Shell(String),
 }
 
@@ -255,7 +252,6 @@ impl App {
 
 /// Add a record made elsewhere - a quick task's, made once its card is - to the entries the
 /// window holds.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn add_recorded(model: &mut crate::native::model::Model, record: HistoryRecord) {
     model.palette.history.add(record);
 }
@@ -323,7 +319,6 @@ pub(super) fn thing_of(app: &App, mode: PaletteMode, command: &Command) -> Optio
         | CommandAction::CodeActions
         | CommandAction::ApplyCodeAction(_)
         | CommandAction::ToggleBlame => None,
-        #[cfg(not(target_arch = "wasm32"))]
         CommandAction::StartQuickTask { .. } => None,
         action => Some(HistoryThing::Command {
             action: action_key(action),
@@ -345,10 +340,7 @@ pub(super) fn shown_entries(app: &App) -> Vec<ShownEntry> {
         return Vec::new();
     };
     let query = app.model.palette.query();
-    #[cfg(not(target_arch = "wasm32"))]
     let shell_line = super::shell::typed_line(app);
-    #[cfg(target_arch = "wasm32")]
-    let shell_line: Option<&str> = None;
     let terms = terms_of(shell_line.unwrap_or(query));
     let commands = commands_for(app);
     let palette = app.palette_of();
@@ -476,7 +468,6 @@ fn reach_of(app: &App, commands: &[Command], palette: &Palette, thing: &HistoryT
             ),
             None => Reach::Hidden,
         },
-        #[cfg(not(target_arch = "wasm32"))]
         HistoryThing::Shell { line } => {
             if !app.model.project.palette_shell() {
                 return Reach::Hidden;
@@ -486,7 +477,6 @@ fn reach_of(app: &App, commands: &[Command], palette: &Palette, thing: &HistoryT
                 HistoryRun::Shell(line.clone()),
             )
         }
-        #[cfg(not(target_arch = "wasm32"))]
         HistoryThing::QuickTask {
             task_id,
             title,
@@ -499,12 +489,6 @@ fn reach_of(app: &App, commands: &[Command], palette: &Palette, thing: &HistoryT
             &crate::native::board::quick_task::QuickStart::of_history(*agent, harness.as_deref()),
             palette,
         ),
-        // A browser's window starts no process and tells no shell a line.
-        #[cfg(target_arch = "wasm32")]
-        HistoryThing::Shell { .. } | HistoryThing::QuickTask { .. } => {
-            let _ = palette;
-            Reach::Hidden
-        }
     }
 }
 
@@ -536,7 +520,6 @@ fn session_of_repo(app: &App, repo_path: &str) -> Option<String> {
 /// A quick task's entry: there while its card is open and not done, its row saying how its
 /// agent is doing, and running it bringing that agent's shell to the front - or the task's
 /// page, once no agent is running on it.
-#[cfg(not(target_arch = "wasm32"))]
 fn quick_task_reach(
     cards: Option<&[TaskView]>,
     task_id: &str,
@@ -678,14 +661,11 @@ pub(super) fn run(app: &mut App, ctx: &egui::Context, entry: ShownEntry) {
             app.model.palette.dismiss();
             app.pending_action = Some(action);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         HistoryRun::Shell(line) => {
             app.model.palette.input.set_query(&format!("! {line}"));
             super::shell::run(app, ctx, &line);
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = ctx;
 }
 
 #[cfg(test)]

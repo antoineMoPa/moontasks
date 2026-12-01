@@ -7,7 +7,6 @@ mod folder_routes;
 pub(crate) mod profiles;
 mod review_routes;
 pub(crate) mod users;
-mod web_page;
 
 use board_routes::{
     add_column, attach_task_resource, board_task, change_settings, create_task, delete_column,
@@ -49,7 +48,7 @@ use axum::{
 
 use crate::{
     api::{AppState, bind_host, port, server_url},
-    pass_keys::{LONGEST_TICKET_LIFETIME, PassKeys, RedeemedTickets, SERVE_TICKET_LIFETIME},
+    pass_keys::PassKeys,
 };
 use users::Users;
 
@@ -57,7 +56,7 @@ const SERVER_LIFETIME: Duration = Duration::from_secs(30 * 60);
 /// The state the window and the server share. The app builds this once and hands a clone to
 /// the server it carries, so a remote window reviews the same sessions this one does.
 pub(crate) fn build_state(last_activity: Arc<Mutex<Instant>>) -> AppState {
-    AppState::build(last_activity, repo_started_in())
+    AppState::build(last_activity)
 }
 
 /// The repo around the folder this process was started in. A folder that cannot be read -
@@ -67,14 +66,13 @@ fn repo_started_in() -> Option<std::path::PathBuf> {
     crate::git::find_repo_root(&folder).ok().flatten()
 }
 
-/// What the routes are served with: the reviews, the users a request is let in as - which hold
-/// the keys it is checked against - and the login tickets this server has let a browser in with
-/// already. A handler asks for whichever part it needs - see the [`FromRef`]s below.
+/// What the routes are served with: the reviews, and the users a request is let in as - which
+/// hold the keys it is checked against. A handler asks for whichever part it needs - see the
+/// [`FromRef`]s below.
 #[derive(Clone)]
 pub(crate) struct Served {
     app: AppState,
     users: Users,
-    redeemed_tickets: Arc<RedeemedTickets>,
 }
 
 impl FromRef<Served> for AppState {
@@ -102,45 +100,28 @@ impl FromRef<Served> for Users {
     }
 }
 
-impl FromRef<Served> for Arc<RedeemedTickets> {
-    fn from_ref(served: &Served) -> Self {
-        Arc::clone(&served.redeemed_tickets)
-    }
-}
-
 /// Every route: the few anyone may reach, and the API behind a pass key.
 ///
-/// What is public holds no data - the health check, the root page, and the files of the
-/// browser build, which are the same for every server. The page at `/moon/` is public too, as
-/// the place a browser logs in; it only starts the window once the browser has - see
-/// [`web_page::moon_page`].
+/// What is public holds no data: the health check and the root page.
 pub(crate) fn router(state: AppState, users: Users) -> Router {
-    let served = Served {
-        app: state,
-        users,
-        redeemed_tickets: Arc::new(RedeemedTickets::default()),
-    };
+    let served = Served { app: state, users };
     Router::new()
         .route("/", get(root))
         .route("/healthz", get(healthz))
         .route("/robots.txt", get(robots_txt))
-        .route("/moon", get(web_page::moon_without_slash))
-        .route("/moon/", get(web_page::moon_page))
-        .route("/moon/login", post(web_page::log_in))
-        .route("/moon/{*path}", get(web_page::moon_file))
         .merge(
             protected_routes().route_layer(middleware::from_fn_with_state(
                 served.clone(),
                 auth::require_pass_key,
             )),
         )
-        .layer(middleware::from_fn(auth::browser_boundary))
+        .layer(middleware::from_fn(auth::refuse_caching_and_framing))
         .layer(middleware::map_response(ask_not_to_be_indexed))
         .with_state(served)
 }
 
 /// Nothing this server answers with belongs in a search engine. A server may be reachable
-/// from the internet, and its login page, and every error page, would otherwise be indexed if
+/// from the internet, and its root page, and every error page, would otherwise be indexed if
 /// the address ever leaked.
 async fn ask_not_to_be_indexed(mut response: axum::response::Response) -> axum::response::Response {
     response.headers_mut().insert(
@@ -162,11 +143,9 @@ fn protected_routes() -> Router<Served> {
         .route("/api/me/github/device", post(profiles::device))
         .route("/api/me/github/poll", post(profiles::poll))
         .route("/api/me/disconnect", post(profiles::disconnect))
-        .route("/api/me/layout", axum::routing::put(profiles::save_layout))
         .route("/api/users", get(users::list))
         .route("/api/users/kick-all", post(users::kick_everyone))
         .route("/api/users/{id}/kick", post(users::kick))
-        .route("/api/login-ticket", post(mint_login_ticket))
         .route(
             "/api/session/{session_id}/display/applications",
             post(crate::display::start_application),
@@ -518,11 +497,9 @@ fn protected_routes() -> Router<Served> {
         )
 }
 
-/// `moon serve`: the server in this terminal, which prints a link that logs a browser in -
-/// once, and for [`SERVE_TICKET_LIFETIME`]: what a terminal prints ends up in scrollback and
-/// logs, which is no place for a key that lasts. The ticket rides in the fragment, which a
-/// browser never sends to a server; the login page takes it off the address. A key that lasts,
-/// for a window's `--pass-key`, is `moon generate-pass-key`'s to print, on purpose.
+/// `moon serve`: the server in this terminal. A window is let in with the key `moon
+/// generate-pass-key` prints, which is never printed here: what a terminal prints ends up in
+/// scrollback and logs.
 pub(crate) async fn run_server() -> Result<()> {
     let last_activity = Arc::new(Mutex::new(Instant::now()));
     let project_folder = match repo_started_in() {
@@ -548,17 +525,8 @@ pub(crate) async fn run_server() -> Result<()> {
             eprintln!("[moon] the `moon` typed in a shell cannot reach this server: {error}")
         });
 
-    let ticket = users.keys().login_ticket(SERVE_TICKET_LIFETIME);
     println!("Moon Review listening on {}", server_url());
-    println!("The window in a browser: {}/moon", server_url());
-    println!(
-        "Log in within {} minutes: {}/moon/#ticket={ticket}",
-        SERVE_TICKET_LIFETIME.as_secs() / 60,
-        server_url()
-    );
-    println!(
-        "`moon generate-pass-key` prints a pass key that lasts, for --pass-key or the login page"
-    );
+    println!("`moon generate-pass-key` prints a pass key, for a window's --pass-key");
     serve_on(state, users, listener, Some(last_activity)).await
 }
 
@@ -568,7 +536,6 @@ pub(crate) async fn serve(state: AppState) -> Result<()> {
     let listener = bind().await?;
 
     println!("Moon Review listening on {}", server_url());
-    println!("The window in a browser: {}/moon", server_url());
     serve_on(state, users, listener, None).await
 }
 
@@ -772,7 +739,7 @@ fn mark_activity(state: &AppState) {
 async fn root(State(state): State<AppState>) -> impl IntoResponse {
     mark_activity(&state);
     Html(
-        "<!doctype html><title>Moon Review</title><p>A review server. Open <a href=\"/moon\">the window</a> here, or point one at it with <code>moon review --remote</code>.</p>",
+        "<!doctype html><title>Moon Review</title><p>A review server. Point a window at it with <code>moon review --remote</code>.</p>",
     )
 }
 
@@ -793,27 +760,4 @@ async fn mint_pass_key(State(keys): State<PassKeys>) -> Json<crate::api::PassKey
     Json(crate::api::PassKeyMinted {
         pass_key: keys.generate(),
     })
-}
-
-/// `POST /api/login-ticket`: a login ticket, for a window already let in to open a browser
-/// with - see [`crate::pass_keys`]. A lifetime past [`LONGEST_TICKET_LIFETIME`] is refused: a
-/// ticket is for the moment of logging in, and what is meant to last is a pass key.
-async fn mint_login_ticket(
-    State(keys): State<PassKeys>,
-    Json(asked): Json<crate::api::LoginTicketRequest>,
-) -> Result<Json<crate::api::LoginTicketMinted>, (StatusCode, String)> {
-    let lifetime = Duration::from_secs(asked.lifetime_seconds);
-    if lifetime > LONGEST_TICKET_LIFETIME {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            format!(
-                "a login ticket lasts at most {} seconds, not {}\n",
-                LONGEST_TICKET_LIFETIME.as_secs(),
-                asked.lifetime_seconds
-            ),
-        ));
-    }
-    Ok(Json(crate::api::LoginTicketMinted {
-        ticket: keys.login_ticket(lifetime),
-    }))
 }

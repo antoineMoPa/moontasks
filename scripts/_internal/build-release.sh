@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# build-release.sh - builds `moon`, the window-free `moon` and `moon-mux` for the machine it runs
-# on, and packages each as that target's release archive. scripts/bin-release.sh runs it on the publishing machine, and
+# build-release.sh - builds `moon` and `moon-mux` for the machine it runs on, and
+# packages each as that target's release archive. scripts/bin-release.sh runs it on the publishing machine, and
 # .github/workflows/release.yml on a runner for each other target.
 
 set -euo pipefail
@@ -58,8 +58,7 @@ require_zig
 
 echo "Building moontasks $TAG for $TARGET_TRIPLE..."
 cargo build --release --locked
-# The window-free `moon` and moon-mux are workspaces of their own, with their own lockfiles.
-cargo build --release --locked --manifest-path crates/moon_tui/Cargo.toml
+# moon-mux is a workspace of its own, with its own lockfile.
 cargo build --release --locked --manifest-path crates/moon_mux/Cargo.toml
 
 # Only this release's archives are kept: the earlier releases have theirs on GitHub.
@@ -90,6 +89,5 @@ package() {
 }
 
 package moontasks "$ROOT_DIR/target/release/moon"
-package moontasks-tui "$ROOT_DIR/crates/moon_tui/target/release/moon"
 package moon-mux "$ROOT_DIR/crates/moon_mux/target/release/moon-mux"
 rm -rf "$OUTPUT_DIR/stage"
