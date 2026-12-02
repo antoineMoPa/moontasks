@@ -89,21 +89,17 @@ fn a_tasks_deploy_list_is_drawn_under_its_card() {
         "the card should say how many reviews the task has, and how many are open"
     );
 
-    // The row only counts the task's reviews: each one's own row is what opens it. A click
-    // here leaves the board in front and opens no diff.
+    // A click on the row opens every repo with work to commit as one diff: the task's
+    // review, not a review of each repo.
     harness.get_by_label(row.as_str()).click();
-    for _ in 0..10 {
-        harness.step();
-    }
-    assert_eq!(
-        *in_front.lock().expect("poisoned"),
-        Some(crate::native::panes::PaneKind::Tasks),
-        "clicking the row should leave the board in front"
+    assert!(
+        super::settle(&mut harness, || *in_front.lock().expect("poisoned")
+            == Some(crate::native::panes::PaneKind::TaskReview)),
+        "clicking the row should open the task's combined review"
     );
-
     assert!(
         reviews.lock().expect("poisoned").len() <= 1,
-        "and no review of the repo should have been opened for it"
+        "and no review of a single repo should have been opened for it"
     );
 }
 

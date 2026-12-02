@@ -427,10 +427,12 @@ fn a_task_with_several_pending_reviews_opens_them_as_one_diff() {
                 .map(|pane| pane.kind());
         });
 
+    // A plain click on the row is the way in; its menu's item is the other.
     assert!(
-        review_all_from_the_card(&mut harness),
-        "the card's reviews row should offer every pending review at once"
+        wait_for_labels(&mut harness, &["2 reviews"]),
+        "the card should list the task's two reviews"
     );
+    harness.get_by_label("2 reviews").click();
     assert!(
         super::settle(&mut harness, || *in_front.lock().expect("poisoned")
             == Some(crate::native::panes::PaneKind::TaskReview)),
@@ -451,6 +453,13 @@ fn a_task_with_several_pending_reviews_opens_them_as_one_diff() {
         harness.ctx.read_response(strip).is_some(),
         "the combined review should have a minimap down its scroll"
     );
+    if let Ok(dir) = std::env::var("MOON_BOARD_CARD_SHOTS") {
+        harness.run_steps(3);
+        let image = harness.render().expect("the window could not be rendered");
+        image
+            .save(std::path::Path::new(&dir).join("task-review.png"))
+            .expect("the screenshot could not be saved");
+    }
 }
 
 /// A repo of the combined review is committed where it is read: its diff ends in a commit row

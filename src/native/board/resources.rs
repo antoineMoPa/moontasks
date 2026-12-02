@@ -232,8 +232,8 @@ pub(crate) fn describe_pull_request_on_row(
 /// How far a review's row sits in from the reviews row it is listed under.
 const REVIEW_ROW_INDENT: f32 = 10.0;
 
-/// One row for the task's reviews: how many, and whether any is still open. A click does
-/// nothing; its menu opens every repo with work still to commit as one diff.
+/// One row for the task's reviews: how many, and whether any is still open. A click opens
+/// every repo with work still to commit as one diff - its menu offers the same.
 fn draw_reviews_summary(
     ui: &mut Ui,
     task: RunsOf<'_>,
@@ -253,15 +253,25 @@ fn draw_reviews_summary(
     };
     // How many are open is the mark's to say: a yellow dot while any is, a check once none is.
     let label = reviews;
-    // It senses clicks for its menu's sake, and is drawn as a row that opens nothing.
     let row = ui
         .allocate_exact_size(
             vec2(ui.available_width(), ui.spacing().interact_size.y),
             Sense::click(),
         )
         .1;
-    // The press is the row's, not the card's: a click here marks nothing and opens nothing.
-    card.pressed(&row);
+    let row = match with_work {
+        0 => row,
+        _ => widgets::clickable(row)
+            .on_hover_text("Open the changes of every repo with work to commit, in one diff"),
+    };
+    // The press is the row's, not the card's: a click here opens the task's review, not the
+    // card. A task with nothing left to commit has no diff to open.
+    if card.pressed(&row) && with_work > 0 {
+        actions.push(BoardAction::OpenTaskReview {
+            task_id: task.id.to_string(),
+            title: task.title.to_string(),
+        });
+    }
     card.keep_right_click_for_menu_of(&row);
     draw_in_row(ui, row.rect, |ui| {
         // Yellow while one still wants looking at, a green check once every one is done.
