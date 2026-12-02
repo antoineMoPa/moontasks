@@ -637,3 +637,87 @@ fn the_wheel_scrolls_a_shell_pane() {
     let after = visible.lock().expect("poisoned").clone();
     assert_ne!(before, after, "expected the wheel to scroll the shell back");
 }
+
+#[test]
+fn a_terminal_link_hands_its_url_to_the_browser() {
+    struct Sink;
+    impl egui_tty::Tty for Sink {
+        fn write(&self, _: &[u8]) -> egui_tty::Result<()> {
+            Ok(())
+        }
+        fn resize(&self, _: u16, _: u16) -> egui_tty::Result<()> {
+            Ok(())
+        }
+    }
+    let fixture = seeded_fixture("terminal-link");
+    let mut app = app_for(&fixture.root, ThemeMode::Dark);
+    let (writer, output) = std::sync::mpsc::channel();
+    let mut terminal = Some(
+        egui_tty::Terminal::new(egui_tty::TtyStream {
+            output,
+            tty: Arc::new(Sink),
+        })
+        .unwrap(),
+    );
+    let ready = Arc::new(AtomicBool::new(false));
+    let ready_in_ui = ready.clone();
+    let handed = Arc::new(Mutex::new(None));
+    let handed_in_ui = handed.clone();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1300.0, 820.0))
+        .build_ui(move |ui| {
+            if matches!(app.model.stage, crate::native::model::Stage::Ready) {
+                if let Some(terminal) = terminal.take() {
+                    let id = "test-link-terminal".to_string();
+                    app.terminals.insert(id.clone(), terminal);
+                    app.model.layout.add_pane(
+                        app.model.layout.active_frame(),
+                        Pane::Terminal {
+                            terminal_id: id,
+                            command: None,
+                            task_id: None,
+                        },
+                        None,
+                    );
+                    ready_in_ui.store(true, Ordering::Relaxed);
+                }
+            }
+            app.draw(ui);
+            let url = ui.ctx().output(|out| {
+                out.commands.iter().find_map(|cmd| match cmd {
+                    egui::OutputCommand::OpenUrl(url) => Some(url.url.clone()),
+                    _ => None,
+                })
+            });
+            if url.is_some() {
+                *handed_in_ui.lock().unwrap() = url;
+            }
+        });
+    assert!(settle(&mut harness, || ready.load(Ordering::Relaxed)));
+    harness.run_steps(3);
+    // Match the mouse modes and OSC 8 terminator captured from live Codex output.
+    let mouse_modes = "\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h";
+    let line = "\x1b]8;;https://example.com\x07document document document document\x1b]8;;\x07\r\n";
+    writer
+        .send(format!("{mouse_modes}\x1b[2J\x1b[H{}", line.repeat(35)).into_bytes())
+        .unwrap();
+    for _ in 0..10 {
+        harness.step();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let at = egui::pos2(100.0, 150.0);
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(at));
+    harness.step();
+    assert_eq!(
+        harness.output().platform_output.cursor_icon,
+        egui::CursorIcon::PointingHand
+    );
+    click_at(&mut harness, at);
+    assert_eq!(
+        handed.lock().unwrap().as_deref(),
+        Some("https://example.com")
+    );
+}
