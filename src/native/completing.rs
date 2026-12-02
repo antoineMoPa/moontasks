@@ -21,7 +21,7 @@
 use egui_frames::PaneId;
 use egui_moon_code_ide::{Asked, CompletingNext, LanguageSource, TYPING_SETTLES_IN};
 use egui_moon_editor::EditorOutput;
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::native::{app::App, language_source::SessionLanguages};
 

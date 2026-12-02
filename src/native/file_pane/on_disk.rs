@@ -8,10 +8,9 @@
 //! it. A tab on a file only a command writes - the wire's - has no edits that could be saved,
 //! so it always shows the file.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use egui_frames::PaneId;
-use web_time::Instant;
 
 use super::FileEditor;
 use crate::{api::FileContentPayload, native::app::App};

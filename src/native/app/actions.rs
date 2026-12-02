@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use egui_frames::PaneId;
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::{
     api::OpenSessionRequest,
@@ -701,7 +701,7 @@ impl App {
                     self.model.placing_reopened = Some(crate::native::model::PlacingReopened {
                         place: closed.place,
                         panes_before: self.model.layout.panes().map(|(id, _)| id).collect(),
-                        since: web_time::Instant::now(),
+                        since: std::time::Instant::now(),
                     });
                     self.pending_action = Some(CommandAction::OpenPane(closed.request));
                 }

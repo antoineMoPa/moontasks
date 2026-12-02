@@ -12,7 +12,7 @@ use std::collections::HashMap;
 
 use egui_frames::PaneId;
 use egui_moon_code_ide::{CanAnswer, LanguageSource, LspCodeAction, still_starting};
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::native::{
     app::App,

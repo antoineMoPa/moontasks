@@ -191,19 +191,16 @@ pub fn dir() -> Option<PathBuf> {
         // Named by a digest of the test rather than by the test, and kept short: a unix
         // socket path has about a hundred characters to fit in, and a temporary directory
         // with a sentence of a test name in it does not.
-        use sha1::Digest;
-        let test = std::thread::current()
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut digest = DefaultHasher::new();
+        std::thread::current()
             .name()
             .unwrap_or("unnamed")
-            .to_string();
-        let digest = sha1::Sha1::digest(test.as_bytes());
+            .hash(&mut digest);
         Some(std::env::temp_dir().join(format!(
-            "moon-i-{}-{:x}{:x}{:x}{:x}",
+            "moon-i-{}-{:08x}",
             std::process::id(),
-            digest[0],
-            digest[1],
-            digest[2],
-            digest[3]
+            digest.finish() as u32
         )))
     }
     #[cfg(not(any(test, feature = "test-support")))]

@@ -29,7 +29,7 @@ pub(crate) use opening::tab_on_file;
 
 use egui_moon_code_ide::{Completing, LspPosition, Served};
 use egui_moon_editor::{Editor, Language};
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::api::{FileContentPayload, encrypted_files::is_encrypted_name};
 

@@ -1,7 +1,7 @@
 //! The other processes of this program a window starts: another window, itself again, and
 //! the launchers the OS starts them from.
 
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::native::programs::Opens;
 

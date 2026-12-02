@@ -38,14 +38,9 @@ moon_core = { path = "crates/moon_core" }
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-sha1 = "0.10"
 time = { version = "0.3", features = ["parsing"] }
-toml = "1"
-miniz_oxide = "0.8"
 webbrowser = "1"
-web-time = "1"
 zeroize = { version = "1.8", features = ["serde"] }
-uuid = "1"
 rhai = { version = "1.25.1", features = ["serde"] }
 # Minerve, served from moon's own executable (`moon __minerve`) and drawn in a pane - see
 # `native::minerve_pane`. Submodules, edited together with moon.
@@ -58,7 +53,6 @@ axum = { version = "0.8", features = ["json", "ws"] }
 getrandom_03 = { package = "getrandom", version = "0.3" }
 hmac = "0.12"
 libc = "0.2"
-libghostty-vt = "0.2.1"
 portable-pty = "0.9.0"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 sha2 = "0.10"
@@ -74,7 +68,6 @@ wry = { version = "0.57", default-features = false }
 
 [dev-dependencies]
 moon_core = { path = "crates/moon_core", features = ["test-support"] }
-flate2 = "1"
 egui_kittest = { version = "0.36", features = ["wgpu", "snapshot"] }
 
 [profile.dev]

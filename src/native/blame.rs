@@ -25,7 +25,7 @@ use std::{
 use egui::Color32;
 use egui_frames::PaneId;
 use egui_moon_editor::{LineNote, NoteClick};
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::{
     api::{BlameChunk, BlameOf, Blamed},

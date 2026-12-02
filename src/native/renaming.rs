@@ -22,7 +22,7 @@ use std::collections::HashMap;
 
 use egui_frames::PaneId;
 use egui_moon_code_ide::{CanAnswer, LanguageSource, LspFileEdit, LspPosition, still_starting};
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::native::{
     app::App,

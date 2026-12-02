@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use egui_frames::{DropSide, FrameId};
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::{
     native::{

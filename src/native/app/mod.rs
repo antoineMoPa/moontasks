@@ -18,7 +18,7 @@ use std::{
 use crate::native::panes::Pane;
 use anyhow::Result;
 use egui_frames::{Frames, Layout, PaneId};
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::{
     api::AgentKind,

@@ -13,7 +13,7 @@ use egui::{
 };
 use egui_frames::DropSide;
 use egui_moon_editor::{Language, highlight};
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::{
     agent_conversation::{

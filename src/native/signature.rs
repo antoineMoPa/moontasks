@@ -9,7 +9,7 @@ use egui::{Align2, Color32, FontId, Key, text::LayoutJob, vec2};
 use egui_frames::PaneId;
 use egui_moon_code_ide::{LanguageSource, SigningNext};
 use egui_moon_editor::EditorOutput;
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::native::{app::App, language_source::SessionLanguages, theme::Palette};
 

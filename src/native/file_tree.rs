@@ -19,7 +19,7 @@ use std::{
     time::Duration,
 };
 
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::{
     api::{SearchProgress, SearchScope, SessionPayload, folders::RepoEntry},

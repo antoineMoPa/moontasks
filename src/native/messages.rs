@@ -16,7 +16,7 @@
 use std::{collections::VecDeque, time::Duration};
 
 use egui::{Align, RichText, Ui};
-use web_time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::native::{
     app::App,

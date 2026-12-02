@@ -77,7 +77,7 @@ pub(crate) struct PlacingReopened {
     pub(crate) place: ClosedPlace,
     /// The tabs there were when it was asked for, so the new one is the one that is not here.
     pub(crate) panes_before: std::collections::HashSet<egui_frames::PaneId>,
-    pub(crate) since: web_time::Instant,
+    pub(crate) since: std::time::Instant,
 }
 
 pub(crate) struct Model {
@@ -464,7 +464,7 @@ impl Model {
             kind,
             text.into(),
             crate::native::messages::now_unix(),
-            web_time::Instant::now(),
+            std::time::Instant::now(),
         );
     }
 
@@ -477,7 +477,7 @@ impl Model {
             kind,
             text.clone(),
             crate::native::messages::now_unix(),
-            web_time::Instant::now(),
+            std::time::Instant::now(),
         );
         // A repeated message means the same thing; refresh it instead of stacking copies.
         if let Some(existing) = self.toasts.iter_mut().find(|toast| toast.text == text) {

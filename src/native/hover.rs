@@ -10,7 +10,7 @@ use egui::{Color32, RichText};
 use egui_frames::PaneId;
 use egui_moon_code_ide::{HoveringNext, LanguageSource, LspPosition};
 use egui_moon_editor::{EditorOutput, Word};
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::native::{app::App, language_source::SessionLanguages, theme::Palette};
 
