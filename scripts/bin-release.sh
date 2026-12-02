@@ -51,22 +51,28 @@ LOCAL_TARGET="$(bash scripts/_internal/host-target.sh)"
 bash scripts/_internal/build-release.sh "$LOCAL_TARGET"
 gh release upload "$TAG" "target/release-artifacts/$TAG/"*"-${LOCAL_TARGET}.tar.gz"* --clobber
 
-newest_run_id() {
-    gh run list --workflow "$WORKFLOW" --branch "$TAG" --event workflow_dispatch \
-        --json databaseId --jq '.[0].databaseId // ""' --limit 1
+find_newest_release_run_id() {
+    # GitHub's --branch and --event filters can miss a fresh run, so filter on headBranch here.
+    gh run list --workflow "$WORKFLOW" --limit 20 \
+        --json databaseId,headBranch \
+        --jq "[.[] | select(.headBranch == \"$TAG\")][0].databaseId // \"\""
 }
 
-# `gh workflow run` answers without the run's id, so the run is the newest once it is not the
-# one that was newest before.
-previous_run_id="$(newest_run_id)"
-gh workflow run "$WORKFLOW" --ref "$TAG" -f local_target="$LOCAL_TARGET"
-run_id=""
-for _ in $(seq 60); do
-    run_id="$(newest_run_id)"
-    [ "$run_id" != "$previous_run_id" ] && break
-    sleep 2
-done
-if [ "$run_id" = "$previous_run_id" ]; then
+previous_run_id="$(find_newest_release_run_id)"
+dispatch_output="$(gh workflow run "$WORKFLOW" --ref "$TAG" -f local_target="$LOCAL_TARGET" 2>&1)"
+echo "$dispatch_output"
+# Recent gh prints the run's URL; older gh does not, so then the run is the newest once it is
+# not the one that was newest before.
+run_id="$(printf '%s\n' "$dispatch_output" | sed -n 's|.*/actions/runs/\([0-9][0-9]*\).*|\1|p' | head -n 1)"
+if [ -z "$run_id" ]; then
+    run_id="$previous_run_id"
+    for _ in $(seq 60); do
+        run_id="$(find_newest_release_run_id)"
+        [ "$run_id" != "$previous_run_id" ] && break
+        sleep 2
+    done
+fi
+if [ -z "$run_id" ] || [ "$run_id" = "$previous_run_id" ]; then
     echo "the $WORKFLOW run did not appear; $TAG stays a draft" >&2
     exit 1
 fi
