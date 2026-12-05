@@ -43,7 +43,16 @@ check_moon_mux_lockfile_is_current
 VERSION="$(bash scripts/_internal/version.sh)"
 NEXT_VERSION="$(awk -F. '{ printf "%s.%s.0", $1, $2 + 1 }' <<<"$VERSION")"
 echo "Bumping $VERSION to $NEXT_VERSION..."
-sed -i '' "s/^version = \"$VERSION\"$/version = \"$NEXT_VERSION\"/" Cargo.toml
+(
+    manifest_tmp="$(mktemp)"
+    trap 'rm -f "$manifest_tmp"' EXIT
+    awk -v version="$NEXT_VERSION" '
+        /^\[/ { in_package = ($0 == "[package]") }
+        in_package && /^version = / { $0 = "version = \"" version "\"" }
+        { print }
+    ' Cargo.toml > "$manifest_tmp"
+    cat "$manifest_tmp" > Cargo.toml
+)
 cargo update --workspace --offline
 git commit -am "v$NEXT_VERSION"
 # Annotated, since `git push --follow-tags` below skips lightweight tags.
