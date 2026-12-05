@@ -163,8 +163,12 @@ fn build_vendored(link_mode: LinkMode) {
             .arg(&zig_global_cache_dir);
     }
 
-    // Only pass -Dtarget when cross-compiling. For native builds, let zig
-    // auto-detect the host (matches how ghostty's own CMakeLists.txt works).
+    // Keep the native OS and libc detection, but avoid emitting instructions
+    // available only on the Linux build machine. Zig's static library can
+    // supply routines such as memcpy to the whole executable.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        build.arg("-Dcpu=baseline");
+    }
     if target != host {
         let zig_target = zig_target(&target);
         build.arg(format!("-Dtarget={zig_target}"));

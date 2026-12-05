@@ -126,8 +126,12 @@ if [ -z "$SUM_CMD" ]; then
 fi
 
 TMP_DIR="$(mktemp -d)"
+STAGING_DIR=""
 cleanup() {
     rm -rf "$TMP_DIR"
+    if [ -n "$STAGING_DIR" ]; then
+        rm -rf "$STAGING_DIR"
+    fi
 }
 trap cleanup EXIT INT TERM
 
@@ -168,7 +172,15 @@ if [ ! -f "${TMP_DIR}/${PROGRAM}" ]; then
     exit 1
 fi
 
-install -m 0755 "${TMP_DIR}/${PROGRAM}" "$INSTALL_PATH"
+STAGING_DIR="$(mktemp -d "${INSTALL_DIR}/.${PROGRAM}.XXXXXX")"
+install -m 0755 "${TMP_DIR}/${PROGRAM}" "${STAGING_DIR}/${PROGRAM}"
+if "${STAGING_DIR}/${PROGRAM}" --help >/dev/null; then
+    mv -f "${STAGING_DIR}/${PROGRAM}" "$INSTALL_PATH"
+else
+    status="$?"
+    echo "moontasks installer: ${PROGRAM} failed to start on ${TARGET_TRIPLE} (exit status ${status})." >&2
+    exit "$status"
+fi
 
 path_updated="no"
 current_shell_hint=""
@@ -191,7 +203,6 @@ case ":$PATH:" in
 esac
 
 echo "Installed ${PROGRAM} to ${INSTALL_DIR}"
-"$INSTALL_PATH" --help >/dev/null 2>&1 || true
 
 # The executables are on PATH now; this is what puts them in Spotlight, Launchpad or an
 # application menu as well. A platform with nowhere to write a launcher refuses here, which is
