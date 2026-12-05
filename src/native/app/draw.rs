@@ -14,6 +14,7 @@ use crate::native::{
     workspace::SHELL_REPAINT_INTERVAL,
 };
 
+#[cfg(not(target_os = "linux"))]
 use crate::native::menu::NativeMenu;
 use crate::native::{menu::MenuAction, palette::CommandAction};
 
@@ -306,9 +307,14 @@ impl App {
         }
     }
 
-    /// One frame of the whole window. Split out of the `eframe::App` impl so the UI tests can
-    /// render it without a window or an `eframe::Frame`.
+    /// Draw the workspace for UI tests and documentation screenshots.
+    #[cfg(test)]
     pub(crate) fn draw(&mut self, ui: &mut Ui) {
+        self.draw_window(ui, false);
+    }
+
+    /// Draw the app, including its own window decorations when hosted in a Linux window.
+    pub(crate) fn draw_window(&mut self, ui: &mut Ui, _window_chrome: bool) {
         let ctx = ui.ctx().clone();
         let ctx = &ctx;
         // The palette belongs to whichever context is being drawn into, which is not
@@ -348,10 +354,33 @@ impl App {
         // Before a project is open the workspace is its one empty frame, with the launch screen
         // drawn in it - see `empty_frame_ui` - so the tab strip and the status bar are where
         // they are once one is.
-        if !matches!(self.model.stage, Stage::Ready) {
-            self.apply_launch_screen_shortcuts(ctx);
+        let ready = matches!(self.model.stage, Stage::Ready);
+        #[cfg(not(target_os = "linux"))]
+        let picked = self
+            .menu
+            .as_ref()
+            .map(NativeMenu::drain)
+            .unwrap_or_default();
+        #[cfg(target_os = "linux")]
+        let picked = if _window_chrome {
+            crate::native::menu::draw_bar(
+                ui,
+                self.frame,
+                &self.window_title,
+                ready.then_some(&self.model.project),
+                &self.palette_of(),
+            )
+        } else {
+            Vec::new()
+        };
+        if !ready {
+            self.apply_launch_screen_shortcuts(ctx, picked);
             self.draw_status_bar(ui);
             self.draw_workspace(ui);
+            #[cfg(target_os = "linux")]
+            if _window_chrome {
+                crate::native::menu::resize_window(ui);
+            }
             crate::native::file_picker::draw(self, ctx);
             #[cfg(target_os = "macos")]
             self.drag_window_by_strip(ctx);
@@ -359,12 +388,6 @@ impl App {
             return;
         }
 
-        // The system's bar, on macOS.
-        let picked = self
-            .menu
-            .as_ref()
-            .map(NativeMenu::drain)
-            .unwrap_or_default();
         self.apply_menu_actions(picked);
         if let Some(menu) = &self.menu {
             menu.show_project(&self.model.project, self.model.last_target.as_deref());
@@ -432,6 +455,10 @@ impl App {
         // an open file under it first.
         find::take_escape(self, ctx);
         self.draw_workspace(ui);
+        #[cfg(target_os = "linux")]
+        if _window_chrome {
+            crate::native::menu::resize_window(ui);
+        }
         if self.hunks_left_unread() {
             ctx.request_repaint();
         }

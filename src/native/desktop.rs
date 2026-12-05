@@ -114,6 +114,7 @@ pub(crate) fn run(launch: Launch) -> Result<()> {
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size([720.0, 420.0])
             .with_app_id("moontasks")
+            .with_decorations(!cfg!(target_os = "linux"))
             // No title bar of its own on macOS: the content runs to the top of the window and
             // the tab strip is the header, with the traffic lights floating over its left end -
             // see [`traffic_lights_inset`].

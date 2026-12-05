@@ -55,7 +55,7 @@ impl ProjectCommand {
     }
 
     /// The label as a menu item reads it, capitalised.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(crate) fn menu_label(self) -> String {
         let mut label = self.label().to_string();
         label[..1].make_ascii_uppercase();

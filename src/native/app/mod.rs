@@ -564,7 +564,7 @@ const OLD_LAYOUT_STORAGE_KEY: &str = "moonreview-workspace-layout";
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        self.draw(ui);
+        self.draw_window(ui, true);
         // The hooks of this window's boards start their runs here while it is the one in use.
         crate::moontasks::hooks::note_window_focus(ui.ctx().input(|input| input.focused));
         // Here rather than in `draw`: a webview is a child of the window, whose handle only

@@ -18,7 +18,7 @@ use crate::{
     project::ProjectCommand,
 };
 
-use crate::native::menu::{MenuAction, NativeMenu};
+use crate::native::menu::MenuAction;
 
 use super::{App, BACKGROUND_POLL_INTERVAL, BOARD_POLL_INTERVAL, POLL_INTERVAL, TabAction};
 
@@ -573,16 +573,15 @@ impl App {
     ///
     /// On macOS a chord can arrive as its menu item and as the key both, so each is noted
     /// and done once - the same reason `Action::NewWindow` is deferred into one slot.
-    pub(super) fn apply_launch_screen_shortcuts(&mut self, ctx: &egui::Context) {
+    pub(super) fn apply_launch_screen_shortcuts(
+        &mut self,
+        ctx: &egui::Context,
+        picked: Vec<MenuAction>,
+    ) {
         let mut closes = false;
         let mut new_window = None;
         let mut toggles_theme = false;
-        for action in self
-            .menu
-            .as_ref()
-            .map(NativeMenu::drain)
-            .unwrap_or_default()
-        {
+        for action in picked {
             match action {
                 MenuAction::CloseTab => closes = true,
                 MenuAction::NewWindow(frame) => new_window = Some(frame),

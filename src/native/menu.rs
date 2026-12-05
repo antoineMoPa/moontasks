@@ -1,12 +1,17 @@
 //! Application menu - builds the app's menus and reports which item was picked.
 //!
-//! On macOS the menu bar belongs to the system, not to the window, so it is built with the
-//! platform API. Everywhere else there is no system-wide bar to put these in, and the same
-//! actions are reached from the command palette - which is also where macOS users can find
-//! them, so nothing lives only in the menu.
+//! macOS uses the system menu bar. Linux draws its menu inside the window.
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub(crate) use linux::{draw_bar, resize_window};
 
 /// Something the menu asked for.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "no menu to ask"))]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "linux")),
+    allow(dead_code, reason = "no menu to ask")
+)]
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum MenuAction {
     ToggleTheme,
@@ -508,9 +513,10 @@ mod platform {
 
 #[cfg(not(target_os = "macos"))]
 mod platform {
+    #[cfg(not(target_os = "linux"))]
     use super::MenuAction;
 
-    /// No system-wide menu bar to install into; the command palette carries these actions.
+    /// No system-wide menu bar to install.
     pub(crate) struct NativeMenu;
 
     impl NativeMenu {
@@ -525,6 +531,7 @@ mod platform {
         ) {
         }
 
+        #[cfg(not(target_os = "linux"))]
         pub(crate) fn drain(&self) -> Vec<MenuAction> {
             Vec::new()
         }

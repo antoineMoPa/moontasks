@@ -14,6 +14,33 @@ use crate::native::theme::ThemeMode;
 
 use super::{app_for, click_at, press_key, seeded_fixture, settle, type_letter};
 
+#[cfg(target_os = "linux")]
+#[test]
+fn the_linux_title_bar_opens_the_command_palette() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let fixture = seeded_fixture("linux-title-bar");
+    let app = app_for(&fixture.root, ThemeMode::Dark);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1200.0, 760.0))
+        .build_ui_state(|ui, app| app.draw_window(ui, true), app);
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while harness.query_by_label("Project").is_none() && Instant::now() < deadline {
+        harness.step();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        harness.query_by_label("Project").is_some(),
+        "the project never opened"
+    );
+    harness.get_by_label("View").click();
+    harness.run_steps(3);
+    harness.get_by_label_contains("Command Palette").click();
+    harness.run_steps(3);
+    assert!(harness.state().model.palette.is_open());
+}
+
 #[test]
 fn the_command_palette_lists_what_can_be_opened() {
     let fixture = seeded_fixture("palette");
