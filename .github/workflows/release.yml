@@ -1,7 +1,6 @@
-# Release - builds the targets scripts/bin-release.sh did not build on the machine publishing,
-# and uploads them to that version's draft release.
+# Build every release target on GitHub and publish only after validating all archives.
 name: Release
-run-name: Release ${{ github.ref_name }} (built locally ${{ inputs.local_target }})
+run-name: Release ${{ github.ref_name }}
 on:
   workflow_dispatch:
     inputs:
@@ -9,14 +8,6 @@ on:
         description: Build the archives as workflow artifacts, without uploading to a release
         type: boolean
         default: false
-      local_target:
-        description: Target the publishing machine already built and uploaded
-        required: true
-        type: choice
-        options:
-          - aarch64-apple-darwin
-          - x86_64-unknown-linux-gnu
-          - aarch64-unknown-linux-gnu
 permissions:
   contents: read
 concurrency:
@@ -31,10 +22,6 @@ jobs:
           - aarch64-apple-darwin
           - x86_64-unknown-linux-gnu
           - aarch64-unknown-linux-gnu
-        # Left out of the matrix rather than skipped step by step: a skipped job still waits for
-        # a runner, and macOS ones can go unassigned, failing the run and the upload with it.
-        exclude:
-          - target: ${{ inputs.local_target }}
     # 22.04 for its older glibc (2.35), which the executable then asks no newer than.
     runs-on: ${{ fromJSON('{"aarch64-apple-darwin":"macos-15","x86_64-unknown-linux-gnu":"ubuntu-22.04","aarch64-unknown-linux-gnu":"ubuntu-22.04-arm"}')[matrix.target] }}
     steps:
@@ -110,10 +97,22 @@ jobs:
         with:
           path: release-artifacts
           merge-multiple: true
-      - name: Upload to the draft release
+      - name: Validate archives and publish the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
           gh release upload "$GITHUB_REF_NAME" release-artifacts/* --clobber
+          mkdir verified-release
+          gh release download "$GITHUB_REF_NAME" --dir verified-release
+          cd verified-release
+          for target in aarch64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            for entry in moontasks:moon moon-mux:moon-mux; do
+              archive="${entry%%:*}-${target}.tar.gz"
+              program="${entry#*:}"
+              sha256sum -c "$archive.sha256"
+              test "$(tar -tzf "$archive")" = "$program"
+            done
+          done
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

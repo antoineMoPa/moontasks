@@ -25,11 +25,9 @@ pub(crate) use moon_core::PROGRAM;
 
 /// How a launcher says which window it is.
 ///
-/// A desktop entry runs `moon <subcommand>` and needs none of this, but a macOS bundle runs
-/// its executable with no arguments at all - and with the executable a link to the installed
-/// `moon`, which the OS resolves before starting it, so not even the name it was started
-/// under says which window was asked for. What a bundle *can* carry is `LSEnvironment`, so
-/// that is where its window is written; see [`crate::native::launchers`].
+/// A macOS bundle carries this in `LSEnvironment`, because its executable is a link to
+/// `moon` and receives no frame argument. The Moontasks Linux desktop entry also uses it
+/// so a desktop launch can restore the last project without changing terminal behavior.
 pub(crate) const FRAME_ENV: &str = "MOON_FRAME";
 
 /// Everything that differs between the three frames in name and wording, kept in one place so

@@ -5,11 +5,9 @@
 //! macOS an application is a `.app` bundle, and on Linux a `.desktop` file. Both are written
 //! here, one per window, all of them around the one installed executable.
 //!
-//! Each launcher runs that executable from where it is installed, so upgrading in place -
-//! `cargo install`, or rerunning the install script - needs no new launcher. Which window a
-//! launcher opens is in the launcher: a desktop entry names the window as an argument, and a
-//! macOS bundle - which passes none - names its executable after the window instead, which
-//! is what `crate::cli::parse_command` reads it out of.
+//! Each launcher runs the installed executable. The Moontasks desktop entry and macOS
+//! bundles identify their frame through an environment variable; the other Linux entries
+//! name it as an argument. Reinstall launchers when their entry format changes.
 
 use std::{env, path::PathBuf};
 
@@ -461,12 +459,22 @@ mod platform {
     const STARTUP_WM_CLASS_LINE: &str = "StartupWMClass=moontasks";
 
     fn desktop_entry(frame: Frame, executable: &Path) -> String {
+        let command = if frame == Frame::Tasks {
+            format!(
+                "env {}={} {}",
+                crate::cli::FRAME_ENV,
+                frame.subcommand(),
+                executable.display()
+            )
+        } else {
+            format!("{} {}", executable.display(), frame.subcommand())
+        };
         format!(
             "[Desktop Entry]
 Type=Application
 Name={display_name}
 Comment=Opens on {opens}
-Exec={executable} {subcommand} %f
+Exec={command} %f
 Icon={program}
 Terminal=false
 Categories=Development;RevisionControl;
@@ -474,8 +482,6 @@ StartupWMClass=moontasks
 ",
             display_name = frame.display_name(),
             opens = frame.opens(),
-            executable = executable.display(),
-            subcommand = frame.subcommand(),
             program = frame.slug(),
         )
     }

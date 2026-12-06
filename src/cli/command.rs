@@ -88,7 +88,15 @@ pub(crate) fn run() -> Result<()> {
 
     let launched_on = frame_of_launcher()?;
 
-    match parse_command(launched_on, env::args().skip(1).collect())? {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if launched_on == Some(Frame::Tasks)
+        && args.is_empty()
+        && let Some(project) = most_recent_existing_project(&crate::settings::load())
+    {
+        return open_repo(&project, Frame::Tasks);
+    }
+
+    match parse_command(launched_on, args)? {
         MoonCommand::Help => {
             println!("{}", help_text());
             Ok(())
@@ -370,17 +378,24 @@ pub(super) fn folder_when_there_is_no_repo(current_dir: &Path) -> Result<PathBuf
         return Ok(current_dir.to_path_buf());
     }
     let settings = crate::settings::load();
-    let last_project = settings
-        .recent_projects
-        .into_iter()
-        .map(PathBuf::from)
-        .find(|project| project.is_dir());
+    let last_project = most_recent_existing_project(&settings);
     match last_project {
         Some(project) => Ok(project),
         None => env::var_os("HOME")
             .map(PathBuf::from)
             .context("HOME is not set, so there is no folder to open on"),
     }
+}
+
+/// The first recent project that is still available on this machine.
+pub(super) fn most_recent_existing_project(
+    settings: &crate::settings::Settings,
+) -> Option<PathBuf> {
+    settings
+        .recent_projects
+        .iter()
+        .map(PathBuf::from)
+        .find(|project| project.is_dir())
 }
 
 fn launch_review(target: ReviewTarget, source: ReviewSource, frame: Frame) -> Result<()> {

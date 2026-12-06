@@ -59,9 +59,7 @@ git commit -am "v$NEXT_VERSION"
 git tag -a "v$NEXT_VERSION" -m "v$NEXT_VERSION"
 
 git push --follow-tags
-# A draft until bin-release.sh has every target's archive on it, so install.sh, which reads the
-# latest release, never meets one with an archive missing.
+# GitHub Actions keeps this draft until every target archive has been validated.
 gh release create "v$NEXT_VERSION" --verify-tag --draft --title "v$NEXT_VERSION" \
     --notes "moontasks $NEXT_VERSION"
-bash scripts/_internal/clean-builds-of-package.sh
 bash scripts/bin-release.sh

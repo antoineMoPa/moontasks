@@ -975,3 +975,25 @@ fn the_agents_answer_help_with_their_own_commands() {
 fn the_help_names_the_mcp_server() {
     assert!(super::command::help_text().contains("moon mcp [--repo <path>]"));
 }
+
+#[test]
+fn most_recent_project_skips_missing_folders() {
+    let mut settings = crate::settings::Settings::default();
+    let existing = std::env::temp_dir();
+    settings.recent_projects = vec![
+        existing
+            .join("moon-nonexistent-recent-project")
+            .display()
+            .to_string(),
+        existing.display().to_string(),
+    ];
+    assert_eq!(
+        super::command::most_recent_existing_project(&settings),
+        Some(existing)
+    );
+    settings.recent_projects.clear();
+    assert_eq!(
+        super::command::most_recent_existing_project(&settings),
+        None
+    );
+}

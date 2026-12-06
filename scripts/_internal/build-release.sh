@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # build-release.sh - builds `moon` and `moon-mux` for the machine it runs on, and
-# packages each as that target's release archive. scripts/bin-release.sh runs it on the publishing machine, and
-# .github/workflows/release.yml on a runner for each other target.
+# packages each as that target's release archive on a GitHub Actions runner.
 
 set -euo pipefail
 
