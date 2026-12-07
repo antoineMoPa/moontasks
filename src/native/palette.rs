@@ -85,6 +85,19 @@ impl<T> Default for Search<T> {
     }
 }
 
+impl<T> Search<T> {
+    /// Whether a completed empty search also answers a narrower query in the same scope.
+    fn rules_out(&self, asked: &SearchRequest, narrows: fn(&str, &str) -> bool) -> bool {
+        self.done
+            && self.error.is_none()
+            && !self.truncated
+            && self.matches.is_empty()
+            && self.searched.as_ref().is_some_and(|previous| {
+                previous.scope == asked.scope && narrows(&previous.query, &asked.query)
+            })
+    }
+}
+
 pub(crate) struct Command {
     pub(crate) title: String,
     pub(crate) description: String,

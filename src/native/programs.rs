@@ -3,7 +3,12 @@
 //! A window is a process: each one carries its own review server and its own shells, so a
 //! second window is a second run of `moon`, told which frame to open on.
 
-use std::{env, ffi::OsString, path::PathBuf, process::Command};
+use std::{
+    env,
+    ffi::OsString,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use anyhow::{Context, Result};
 
@@ -13,10 +18,33 @@ use crate::{
     pass_keys::handoff::{self, PASS_KEY_FILE_ENV_VAR},
 };
 
-/// The executable this window is running, which is the one another window is started from -
-/// the installed one, whichever copy that is.
+/// The executable this window is running.
 pub(crate) fn this_executable() -> Result<PathBuf> {
     env::current_exe().context("failed to locate the running executable")
+}
+
+/// The installed executable to use when opening another window of this copy of Moon.
+pub(crate) fn window_executable() -> Result<PathBuf> {
+    let path = this_executable()?;
+    #[cfg(target_os = "linux")]
+    if let Some(replacement) = replacement_executable(&path) {
+        return Ok(replacement);
+    }
+    Ok(path)
+}
+
+#[cfg(target_os = "linux")]
+fn replacement_executable(path: &Path) -> Option<PathBuf> {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+    // After an atomic replacement, /proc/self/exe still identifies the old inode and
+    // adds " (deleted)" to the path. Look at the original location for the new file.
+    let original_name = path.file_name()?.as_bytes().strip_suffix(b" (deleted)")?;
+    if path.is_file() {
+        return None;
+    }
+    let replacement = path.with_file_name(OsStr::from_bytes(original_name));
+    replacement.is_file().then_some(replacement)
 }
 
 /// What a window that is about to be started opens on.
@@ -42,8 +70,8 @@ pub(crate) enum Opens<'a> {
 /// started from another window is left wherever the window server puts it - which is behind
 /// the window it was asked for from. Without a bundle, the executable is all there is.
 pub(crate) fn window_command(
-    executable: &std::path::Path,
-    launcher: Option<&std::path::Path>,
+    executable: &Path,
+    launcher: Option<&Path>,
     frame: Frame,
     connect_target: Option<&ConnectTarget>,
     opens: Opens<'_>,
@@ -126,6 +154,22 @@ fn hand_over_pass_key(command: &mut Command, pass_key: &str, started: Started) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_replaced_linux_executable_is_launched_from_its_original_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let replacement = dir.path().join("moon");
+        let reported = dir.path().join("moon (deleted)");
+        assert_eq!(replacement_executable(&reported), None);
+
+        std::fs::write(&replacement, "").unwrap();
+        assert_eq!(replacement_executable(&reported), Some(replacement.clone()));
+        assert_eq!(replacement_executable(&replacement), None);
+
+        std::fs::write(&reported, "").unwrap();
+        assert_eq!(replacement_executable(&reported), None);
+    }
 
     /// A new window opens on the launch screen rather than on this window's repo, and takes
     /// no directory with it: where it was started from is not what it opens on.

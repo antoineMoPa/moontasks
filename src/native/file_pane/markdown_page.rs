@@ -7,7 +7,7 @@
 //! the backend and go in the page as data URIs. A picture written as an address - `https://…`
 //! - is left to the webview.
 //!
-//! Where there is no webview (anything but macOS), the pane offers
+//! When an embedded webview is unavailable, the pane offers
 //! the same page in the browser instead.
 
 use std::collections::{HashMap, HashSet};
@@ -206,32 +206,6 @@ impl App {
             );
         }
     }
-
-    /// Open a markdown tab's page, as last rendered, in the browser.
-    pub(crate) fn open_markdown_in_browser(&mut self, pane_id: PaneId) {
-        let Some(editor) = self.model.file_editors.get(&pane_id) else {
-            return;
-        };
-        let Some(html) = &editor.markdown_page.html else {
-            return;
-        };
-        if let Err(error) = open_html_page_in_browser(&editor.file_path, html) {
-            let message = format!("could not open {}: {error}", editor.file_path);
-            self.model.error(message);
-        }
-    }
-}
-
-/// Write the page where the browser can read it, and open it there. The same markdown file
-/// always lands on the same page, so opening it again shows it as it is now.
-fn open_html_page_in_browser(file_path: &str, html: &str) -> anyhow::Result<()> {
-    let folder = std::env::temp_dir().join("moon-markdown");
-    std::fs::create_dir_all(&folder)?;
-    let name = widgets::file_name_of(file_path).trim_end_matches(".md");
-    let page = folder.join(format!("{name}-{:016x}.html", hash_of(file_path)));
-    std::fs::write(&page, html)?;
-    webbrowser::open(&page.to_string_lossy())?;
-    Ok(())
 }
 
 fn markdown_options() -> Options {

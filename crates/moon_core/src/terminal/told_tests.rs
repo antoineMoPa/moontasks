@@ -14,7 +14,7 @@ use std::{
 };
 
 use super::*;
-use crate::terminal::tests::spawn_fake_claude;
+use crate::terminal::tests::{spawn_fake_agent, spawn_fake_claude};
 
 /// Says each line it is sent back as `got[line]`.
 const SAYS_BACK: &str = "#!/bin/sh\n/bin/stty -icanon\nwhile IFS= read -r line; do printf 'got[%s]\\n' \"$line\"; done\n";
@@ -301,11 +301,11 @@ fn only_one_line_of_text_is_told_and_only_to_a_shell_that_is_there() {
     registry.remove(&terminal_id);
 }
 
-/// Turns bracketed paste on, as every agent's box does, and keeps exactly the bytes it is
-/// sent in the file it is named, with nothing of the terminal's between them and it.
-fn keeps_what_it_is_sent_in(file: &std::path::Path) -> String {
+/// Keeps exactly the bytes it is sent in the named file, optionally enabling bracketed paste.
+fn keeps_what_it_is_sent_in(file: &std::path::Path, bracketed: bool) -> String {
+    let enable_paste = if bracketed { "\\033[?2004h" } else { "" };
     format!(
-        "#!/bin/sh\n/bin/stty raw -echo\nprintf 'ready\\033[?2004h\\n'\nexec /bin/cat > '{}'\n",
+        "#!/bin/sh\n/bin/stty raw -echo\nprintf 'ready{enable_paste}\\n'\nexec /bin/cat > '{}'\n",
         file.display()
     )
 }
@@ -326,7 +326,7 @@ fn paste_outcome() -> (OnPasteEnded, std::sync::mpsc::Receiver<PasteEnded>) {
 fn a_paste_arrives_whole_and_is_sent_by_an_enter_of_its_own() {
     let received = std::env::temp_dir().join(format!("told-paste-{}", std::process::id()));
     let registry = registry();
-    let terminal_id = spawn_fake_claude(&registry, &keeps_what_it_is_sent_in(&received));
+    let terminal_id = spawn_fake_claude(&registry, &keeps_what_it_is_sent_in(&received, true));
     let session = registry.get(&terminal_id).expect("expected the shell");
     assert!(prints(&session, "ready", Duration::from_secs(10)));
 
@@ -358,6 +358,45 @@ fn a_paste_arrives_whole_and_is_sent_by_an_enter_of_its_own() {
         String::from_utf8_lossy(&arrived),
         String::from_utf8_lossy(wanted)
     );
+}
+
+#[test]
+fn a_paste_to_codex_without_brackets_types_the_text_then_submits_once() {
+    let received = std::env::temp_dir().join(format!("told-codex-paste-{}", std::process::id()));
+    let registry = registry();
+    let terminal_id = spawn_fake_agent(
+        &registry,
+        AgentKind::Codex,
+        &keeps_what_it_is_sent_in(&received, false),
+    );
+    let session = registry.get(&terminal_id).expect("expected the shell");
+    assert!(prints(&session, "ready", Duration::from_secs(10)));
+
+    let (on_ended, outcome) = paste_outcome();
+    registry
+        .tell_paste(
+            &terminal_id,
+            "Review comment\n+\tchanged line\n\nKeep this context",
+            Default::default(),
+            on_ended,
+        )
+        .expect("expected the shell to be told");
+
+    assert_eq!(
+        outcome
+            .recv_timeout(Duration::from_secs(15))
+            .expect("expected to hear how it ended"),
+        PasteEnded::Sent
+    );
+    let wanted = b"Review comment\n+    changed line\n\nKeep this context\r";
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while std::fs::read(&received).unwrap_or_default() != wanted && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    registry.remove(&terminal_id);
+    let arrived = std::fs::read_to_string(&received).expect("the program kept what it read");
+    std::fs::remove_file(&received).expect("expected to clear up");
+    assert_eq!(arrived.as_bytes(), wanted);
 }
 
 /// A program that never turned bracketed paste on would read each line break as an Enter.

@@ -10,6 +10,7 @@ use crate::{
     api::{ContentMatch, SearchProgress},
     backend::SearchListener,
     native::{app::App, model::Model, panes::OpenPaneRequest, tasks::ModelEdits},
+    search::{file_contents, file_names},
 };
 
 use super::commands::repo_name_of;
@@ -290,24 +291,36 @@ fn search_contents(
 
 /// Keep the file list on the query that is typed.
 pub(super) fn refresh_file_matches(app: &mut App) {
-    refresh_search(app, find_files, |model| &mut model.palette.files);
+    refresh_search(app, find_files, file_names::narrows, |model| {
+        &mut model.palette.files
+    });
 }
 
 /// The same for the lines the content search found.
 pub(super) fn refresh_content_matches(app: &mut App) {
-    refresh_search(app, search_contents, |model| &mut model.palette.contents);
-}
-
-/// Start both searches on `asked`, on the one ticket: the command list shows the start of
-/// each, and a key typed since stops the two of them at once.
-pub(super) fn start_both_searches(app: &mut App, asked: &SearchRequest) {
-    let ticket = app.model.palette.next_search_ticket();
-    start_search(app, asked.clone(), ticket, find_files, |model| {
-        &mut model.palette.files
-    });
-    start_search(app, asked.clone(), ticket, search_contents, |model| {
+    refresh_search(app, search_contents, file_contents::narrows, |model| {
         &mut model.palette.contents
     });
+}
+
+/// Start the sections' outstanding searches on one ticket so they can be canceled together.
+pub(super) fn start_section_searches(
+    app: &mut App,
+    asked: &SearchRequest,
+    files_needed: bool,
+    contents_needed: bool,
+) {
+    let ticket = app.model.palette.next_search_ticket();
+    if files_needed {
+        start_search(app, asked.clone(), ticket, find_files, |model| {
+            &mut model.palette.files
+        });
+    }
+    if contents_needed {
+        start_search(app, asked.clone(), ticket, search_contents, |model| {
+            &mut model.palette.contents
+        });
+    }
 }
 
 /// Keep one of the searches on what is asked: the query that is typed, in the scope that is
@@ -320,10 +333,12 @@ pub(super) fn start_both_searches(app: &mut App, asked: &SearchRequest) {
 fn refresh_search<T: Send + 'static>(
     app: &mut App,
     find: Find<T>,
+    narrows: fn(&str, &str) -> bool,
     search_of: fn(&mut Model) -> &mut Search<T>,
 ) {
     let asked = asked_of(app);
-    if search_of(&mut app.model).searched.as_ref() == Some(&asked) {
+    let search = search_of(&mut app.model);
+    if search.searched.as_ref() == Some(&asked) || search.rules_out(&asked, narrows) {
         return;
     }
     let ticket = app.model.palette.next_search_ticket();
@@ -365,6 +380,9 @@ fn start_search<T: Send + 'static>(
             find(backend, &session_id, &asked, &mut listener)
         },
         move |model, result| {
+            if model.palette.latest_search.load(Ordering::SeqCst) != ticket {
+                return;
+            }
             let search = search_of(model);
             if search.ticket != ticket {
                 return;
@@ -373,6 +391,8 @@ fn start_search<T: Send + 'static>(
                 search.matches.clear();
                 search.truncated = false;
                 search.error = Some(format!("{error}"));
+            } else if !search.done {
+                search.error = Some("search ended before reporting its results".to_string());
             }
             search.done = true;
         },
@@ -397,6 +417,9 @@ impl<T: Send + 'static> SearchListener<T> for ListReports<T> {
         let ticket = self.ticket;
         let search_of = self.search_of;
         self.edits.push(move |model| {
+            if model.palette.latest_search.load(Ordering::SeqCst) != ticket {
+                return;
+            }
             let search = search_of(model);
             if search.ticket != ticket {
                 return;

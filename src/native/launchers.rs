@@ -15,7 +15,7 @@ use anyhow::{Context, Result};
 
 use crate::{
     cli::{FRAMES, Frame},
-    native::{logos::logo_png, programs::this_executable},
+    native::{logos::logo_png, programs::window_executable},
 };
 
 /// A launcher that was written, and where it landed.
@@ -26,7 +26,7 @@ pub(crate) struct InstalledLauncher {
 
 /// Write a launcher for each of the three windows, all of them this one executable.
 pub(crate) fn install() -> Result<Vec<InstalledLauncher>> {
-    let executable = this_executable()?;
+    let executable = window_executable()?;
     let mut installed = Vec::new();
     for frame in FRAMES {
         installed.push(InstalledLauncher {

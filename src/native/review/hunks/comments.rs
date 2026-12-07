@@ -366,7 +366,7 @@ pub(super) fn draw_composer(
                 let (label, hint) = if let Some(chosen) = &chosen {
                     (
                         format!("send to `{}`", chosen.agent.name),
-                        "paste this comment and its patch into the running agent (cmd+return)",
+                        "send this comment and its patch to the running agent (cmd+return)",
                     )
                 } else if has_agent {
                     (

@@ -11,11 +11,15 @@ use std::ops::Range;
 
 use egui_command_palette::Row;
 
-use crate::{api::ContentMatch, native::app::App};
+use crate::{
+    api::ContentMatch,
+    native::app::App,
+    search::{file_contents, file_names},
+};
 
 use super::drawing::quick_task_row;
 use super::drawing::row_of;
-use super::rows::{asked_of, content_row, file_row, start_both_searches};
+use super::rows::{asked_of, content_row, file_row, start_section_searches};
 use super::{Command, PaletteMode, Search, SearchRequest, commands_for, ranked};
 
 /// How long typing has to pause before the searches start on what is typed, in seconds.
@@ -211,41 +215,46 @@ pub(super) fn opened_by_header(listed: &[Listed], index: usize) -> PaletteMode {
 }
 
 /// Whether the repo is searched for what is typed: a query of a few letters, in a window
-/// with a repo.
+/// with a repo. A shell command does not search the repo.
 fn searches_repo(app: &App) -> bool {
     app.model.palette.query().trim().chars().count() >= SEARCH_MIN_CHARS
         && !app.model.palette.search_session_id.is_empty()
+        && super::shell::typed_line(app).is_none()
 }
 
-/// Keep the two searches on what is typed: a key typed stops the ones running, and once
-/// typing has paused both start again on the query as it stands.
+/// A key typed stops outstanding searches. After a pause, search for what is still unknown.
 pub(super) fn refresh_section_searches(app: &mut App, ctx: &egui::Context) {
     let now = ctx.input(|input| input.time);
-    let query = app.model.palette.query().to_string();
+    let asked = asked_of(app);
     let typed_since = app
         .model
         .palette
         .sections
         .typed
         .as_ref()
-        .is_none_or(|(typed, _)| *typed != query);
-    // The lists go with the searches they came from: one stopped part-way would pass for
-    // the whole answer if what is typed came back to its query.
+        .is_none_or(|(typed, _)| *typed != asked.query);
+    // Only a completed empty search can answer the new query. Drop partial results so
+    // they cannot pass for a complete answer if the user returns to the old query.
     if typed_since {
         let palette = &mut app.model.palette;
-        palette.sections.typed = Some((query, now));
+        palette.sections.typed = Some((asked.query.clone(), now));
         palette.stop_searches();
-        palette.files = Search::default();
-        palette.contents = Search::default();
+        if !palette.files.rules_out(&asked, file_names::narrows) {
+            palette.files = Search::default();
+        }
+        if !palette.contents.rules_out(&asked, file_contents::narrows) {
+            palette.contents = Search::default();
+        }
     }
     if !searches_repo(app) {
         return;
     }
-    let asked = asked_of(app);
     let palette = &app.model.palette;
-    if palette.files.searched.as_ref() == Some(&asked)
-        && palette.contents.searched.as_ref() == Some(&asked)
-    {
+    let files_needed = palette.files.searched.as_ref() != Some(&asked)
+        && !palette.files.rules_out(&asked, file_names::narrows);
+    let contents_needed = palette.contents.searched.as_ref() != Some(&asked)
+        && !palette.contents.rules_out(&asked, file_contents::narrows);
+    if !files_needed && !contents_needed {
         return;
     }
     let (_, typed_at) = palette
@@ -258,7 +267,7 @@ pub(super) fn refresh_section_searches(app: &mut App, ctx: &egui::Context) {
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(SEARCH_PAUSE - waited));
         return;
     }
-    start_both_searches(app, &asked);
+    start_section_searches(app, &asked, files_needed, contents_needed);
 }
 
 /// Take the matches that came in since the last frame into the sections' places.
@@ -400,10 +409,14 @@ fn whole_section(kind: SectionKind, commands: Vec<Command>) -> Option<Listed> {
 /// The files found for what is typed, the name each is read by marked where it holds a
 /// typed term.
 fn file_section(app: &App, asked: &SearchRequest) -> Option<Listed> {
+    let search = &app.model.palette.files;
+    if search.rules_out(asked, file_names::narrows) {
+        return None;
+    }
     let terms: Vec<&str> = asked.query.split_whitespace().collect();
     searched_section(
         SectionKind::Files,
-        &app.model.palette.files,
+        search,
         &app.model.palette.sections.files,
         asked,
         |file_path| {
@@ -420,9 +433,13 @@ fn file_section(app: &App, asked: &SearchRequest) -> Option<Listed> {
 /// The lines found for what is typed: the line's number, the line with what was typed
 /// marked, and the file it is in under it.
 fn content_section(app: &App, asked: &SearchRequest) -> Option<Listed> {
+    let search = &app.model.palette.contents;
+    if search.rules_out(asked, file_contents::narrows) {
+        return None;
+    }
     searched_section(
         SectionKind::Contents,
-        &app.model.palette.contents,
+        search,
         &app.model.palette.sections.contents,
         asked,
         |found| {
@@ -530,6 +547,67 @@ pub(super) fn marks_of(text: &str, needles: &[&str]) -> Vec<Range<usize>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        api::SearchScope,
+        native::{theme::ThemeMode, ui_tests},
+    };
+
+    #[test]
+    fn an_empty_search_section_stays_hidden_as_the_query_grows() {
+        let fixture = ui_tests::seeded_fixture("palette-empty-sections");
+        let mut app = ui_tests::app_for(&fixture.root, ThemeMode::Dark);
+        let ctx = egui::Context::default();
+        let refresh = |app: &mut App, time| {
+            let input = egui::RawInput {
+                time: Some(time),
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ui| refresh_section_searches(app, ui.ctx()))
+                .drop_without_applying_deltas();
+        };
+        app.model
+            .palette
+            .show_commands("searched-session".to_string());
+        app.model.palette.input.set_query("zqx");
+        refresh(&mut app, 0.0);
+
+        let empty = asked_of(&app);
+        let ticket = app.model.palette.next_search_ticket();
+        app.model.palette.files = Search {
+            searched: Some(empty.clone()),
+            ticket,
+            done: true,
+            ..Search::default()
+        };
+        app.model.palette.contents = Search {
+            searched: Some(empty.clone()),
+            ticket,
+            done: true,
+            ..Search::default()
+        };
+        app.model.palette.input.set_query("zqx fix the login");
+        refresh(&mut app, 1.0);
+        refresh(&mut app, 2.0);
+        assert_eq!(app.model.palette.files.ticket, ticket);
+        assert_eq!(app.model.palette.contents.ticket, ticket);
+        let asked = asked_of(&app);
+        assert!(file_section(&app, &asked).is_none());
+        assert!(content_section(&app, &asked).is_none());
+
+        // A wildcard changes how names are matched, but is literal in the content search.
+        app.model.palette.input.set_query("zqx*");
+        refresh(&mut app, 3.0);
+        refresh(&mut app, 4.0);
+        assert_eq!(app.model.palette.files.searched, Some(asked_of(&app)));
+        assert_eq!(app.model.palette.contents.searched, Some(empty));
+        assert_eq!(app.model.palette.contents.ticket, ticket);
+
+        app.model.palette.search_scope = SearchScope::IncludingIgnored;
+        refresh(&mut app, 5.0);
+        let asked = asked_of(&app);
+        assert_eq!(app.model.palette.files.searched.as_ref(), Some(&asked));
+        assert_eq!(app.model.palette.contents.searched.as_ref(), Some(&asked));
+    }
 
     #[test]
     fn marks_join_where_they_overlap_and_ignore_case() {

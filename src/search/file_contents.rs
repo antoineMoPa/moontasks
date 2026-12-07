@@ -21,6 +21,11 @@ const MATCH_LIMIT: usize = 200;
 /// long, and neither the palette nor the wire has any use for the whole of it.
 const LINE_LIMIT: usize = 300;
 
+/// Content queries match literally. An empty query is handled without reading any files.
+pub(crate) fn narrows(previous: &str, next: &str) -> bool {
+    !previous.is_empty() && next.contains(previous)
+}
+
 /// Every line of the files in `scope` that holds `query`, in the order `ag` walks the tree,
 /// reported to the listener as they come in and once more when the search is over.
 ///

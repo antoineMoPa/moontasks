@@ -164,8 +164,6 @@ pub(super) fn quick_task_row(
             .iter()
             .position(|start| *start == task.start)
             .expect("what a quick task starts with is one of its starts"),
-        // An agent started by Enter on a title with no command matching it is a surprise.
-        needs_reaching: true,
         ..row_of(command)
     }
 }
@@ -258,8 +256,6 @@ pub(crate) fn draw(app: &mut App, ctx: &egui::Context) {
     super::shell::follow_query(app);
     match app.model.palette.mode {
         PaletteMode::Rename | PaletteMode::Places | PaletteMode::CodeActions => {}
-        // A line of shell is not looked for in the repo.
-        PaletteMode::Commands if shell_line.is_some() => app.model.palette.stop_searches(),
         PaletteMode::Commands => {
             refresh_section_searches(app, ctx);
             keep_shown_matches(app);

@@ -135,6 +135,17 @@ fn query_of(query: &str) -> Query<'_> {
     Query::Terms(query)
 }
 
+/// Extending a literal query keeps all of its required text. Regexes and anchored
+/// wildcards can start matching new paths when they are extended.
+pub(crate) fn narrows(previous: &str, next: &str) -> bool {
+    match (query_of(previous), query_of(next)) {
+        (Query::Terms(previous), Query::Terms(next)) => {
+            next.trim_start().starts_with(previous.trim())
+        }
+        _ => false,
+    }
+}
+
 /// Where a name starts in a path as `ag` weighs it against a `-g` pattern: after a `/`, or at
 /// the very front - which is `./`, though what it prints is not: the search is run in the
 /// repo with no path of its own, so every path it weighs is `./` and then the path as the
@@ -210,6 +221,15 @@ mod tests {
         // Nothing between them is not a regex, and neither is one slash.
         assert_eq!(pattern_for("//"), "//");
         assert_eq!(pattern_for("/"), "/");
+    }
+
+    #[test]
+    fn only_literal_extensions_narrow_file_name_queries() {
+        assert!(narrows("  src rep ", "  src repo read"));
+        assert!(!narrows("src rep", "src re"));
+        assert!(!narrows("src/*.r", "src/*.rs"));
+        assert!(!narrows("src/", "src/*"));
+        assert!(!narrows("/^src", "/^src/"));
     }
 
     #[test]

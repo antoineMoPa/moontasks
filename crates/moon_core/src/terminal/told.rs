@@ -43,7 +43,10 @@ use super::{
     TYPE_AHEAD_DEADLINE, TYPE_AHEAD_QUIET, TerminalRegistry, TerminalSession,
     agent_control::{AgentControl, PromptBox},
 };
-use crate::{api::CancelToken, attention::Asked};
+use crate::{
+    api::{AgentKind, CancelToken},
+    attention::Asked,
+};
 
 /// How long after the last keystroke in a shell a line it is told still waits. Long enough to
 /// outlast a pause between two words, and short next to how long an agent takes over anything.
@@ -437,21 +440,23 @@ fn type_a_line(session: &TerminalSession, writer: &mut dyn Write, line: &str) {
     }
 }
 
-/// A program that has not turned bracketed paste on cannot tell a paste's line breaks from
-/// Enter, and each would send half of the text: it is refused rather than typed.
+/// Codex can insert LF (Ctrl+J) as a newline and submit on CR (Enter) even without bracketed
+/// paste. Other programs can interpret those line breaks as submissions.
 fn paste_and_send(session: &TerminalSession, writer: &mut dyn Write, text: &str) -> PasteEnded {
-    match session.reads_bracketed_pastes() {
-        Ok(true) => {}
+    let written = match session.reads_bracketed_pastes() {
+        Ok(true) => [PASTE_STARTS, text.as_bytes(), PASTE_ENDS]
+            .iter()
+            .try_for_each(|part| writer.write_all(part)),
+        Ok(false) if session.program.agent() == Some(AgentKind::Codex) => {
+            // In direct input, Tab is a Codex shortcut. Keep the indentation as text.
+            writer.write_all(text.replace('\t', "    ").as_bytes())
+        }
         Ok(false) => {
             return PasteEnded::Failed("the agent is not reading pastes".to_string());
         }
         Err(error) => return PasteEnded::Failed(error.to_string()),
-    }
-    let pasted = [PASTE_STARTS, text.as_bytes(), PASTE_ENDS]
-        .iter()
-        .try_for_each(|part| writer.write_all(part))
-        .and_then(|()| writer.flush());
-    if let Err(error) = pasted {
+    };
+    if let Err(error) = written.and_then(|()| writer.flush()) {
         return PasteEnded::Failed(format!("the paste did not reach the agent: {error}"));
     }
     std::thread::sleep(ENTER_FOLLOWS_A_PASTE_AFTER);

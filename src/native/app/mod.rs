@@ -569,13 +569,13 @@ impl eframe::App for App {
         crate::moontasks::hooks::note_window_focus(ui.ctx().input(|input| input.focused));
         // Here rather than in `draw`: a webview is a child of the window, whose handle only
         // this is handed, and the ui tests draw without one.
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         self.place_webviews(frame, ui.ctx());
         // A double click on a tab strip zooms the window, which is asked of the window itself:
         // here too for its handle.
         #[cfg(target_os = "macos")]
         self.window_drag.zoom_window_if_asked(frame);
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let _ = frame;
     }
 

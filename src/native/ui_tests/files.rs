@@ -137,7 +137,7 @@ fn the_lines_new_since_the_last_commit_are_marked_in_the_fringe() {
 
 /// A markdown file opens on the rendered page, and `[edit]` is the way back to the text.
 #[test]
-fn a_markdown_file_opens_rendered() {
+fn a_markdown_file_opened_from_a_shell_starts_with_a_rendered_page() {
     use egui_kittest::kittest::Queryable as _;
 
     let fixture = Fixture::new("file-markdown");
@@ -153,19 +153,18 @@ fn a_markdown_file_opens_rendered() {
     let ready_in_ui = Arc::clone(&ready);
     let page_room = Arc::new(std::sync::Mutex::new(None::<egui::Rect>));
     let page_room_in_ui = Arc::clone(&page_room);
-    let opened = Arc::new(AtomicBool::new(false));
-    let opened_in_ui = Arc::clone(&opened);
+    let mut asked = Some(crate::instances::window::OpenFileAsked {
+        path: fixture.root.join("NOTES.md").canonicalize().unwrap(),
+        line: None,
+        wait: false,
+    });
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1200.0, 760.0))
         .with_theme(egui::Theme::Dark)
         .wgpu()
         .build_ui(move |ui| {
-            if !opened_in_ui.load(Ordering::Relaxed)
-                && matches!(app.model.stage, crate::native::model::Stage::Ready)
-            {
-                let session_id = app.model.root_session_id.clone();
-                app.open_file_pane(&session_id, "NOTES.md");
-                opened_in_ui.store(true, Ordering::Relaxed);
+            if let Some(asked) = asked.take() {
+                app.asked_files.push_back(asked);
             }
             app.draw(ui);
             if let Some(pane_id) = app.model.file_editors.keys().next().copied()
@@ -174,10 +173,11 @@ fn a_markdown_file_opens_rendered() {
                 *page_room_in_ui.lock().unwrap() = Some(room);
             }
             ready_in_ui.store(
-                app.model
-                    .file_editors
-                    .values()
-                    .any(|editor| editor.content_for_test().is_some()),
+                app.model.file_editors.values().any(|editor| {
+                    editor.markdown_page.html.as_ref().is_some_and(|html| {
+                        html.contains("<h1>The plan</h1>") && html.contains("<em>Friday</em>")
+                    })
+                }),
                 Ordering::Relaxed,
             );
         });
@@ -187,7 +187,10 @@ fn a_markdown_file_opens_rendered() {
         harness.step();
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(ready.load(Ordering::Relaxed), "the file tab never opened");
+    assert!(
+        ready.load(Ordering::Relaxed),
+        "the rendered Markdown never reached the preview"
+    );
     harness.run_steps(3);
 
     // Rendered: the page, not the text of it - so no line-number fringe, and the way back is
@@ -198,7 +201,7 @@ fn a_markdown_file_opens_rendered() {
     );
     // The page is a native view drawn over whatever egui paints under it, so the room kept
     // for it has to start under the header: over it, `[edit]` is there and cannot be seen.
-    if cfg!(target_os = "macos") {
+    if cfg!(any(target_os = "macos", target_os = "linux")) {
         let page_room = page_room
             .lock()
             .unwrap()

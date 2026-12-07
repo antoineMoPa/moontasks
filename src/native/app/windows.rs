@@ -3,6 +3,8 @@
 
 use std::time::Instant;
 
+use anyhow::Context;
+
 use crate::native::programs::Opens;
 
 use super::{App, QUIT_CONFIRM_WINDOW};
@@ -15,7 +17,7 @@ impl App {
     /// so there is nothing to open a second window out of but a second run of the executable.
     /// It is left to run on its own; closing this one does not take it with it.
     pub(super) fn open_new_window(&mut self, frame: crate::cli::Frame) {
-        let executable = match crate::native::programs::this_executable() {
+        let executable = match crate::native::programs::window_executable() {
             Ok(executable) => executable,
             Err(error) => {
                 self.model
@@ -40,7 +42,7 @@ impl App {
     /// closed on a failed spawn would leave the user with nothing.
     pub(crate) fn restart_window(&mut self, ctx: &egui::Context) {
         let frame = self.frame;
-        let executable = match crate::native::programs::this_executable() {
+        let executable = match crate::native::programs::window_executable() {
             Ok(executable) => executable,
             Err(error) => {
                 self.model
@@ -84,14 +86,19 @@ impl App {
     ) -> anyhow::Result<()> {
         let target = self.backend().connect_target();
         let launcher = crate::native::launchers::installed_launcher(frame);
-        crate::native::programs::window_command(
+        let mut command = crate::native::programs::window_command(
             executable,
             launcher.as_deref(),
             frame,
             target.as_ref(),
             opens,
-        )?
-        .spawn()?;
+        )?;
+        command.spawn().with_context(|| {
+            format!(
+                "failed to launch {}",
+                std::path::Path::new(command.get_program()).display()
+            )
+        })?;
         Ok(())
     }
 

@@ -184,10 +184,10 @@ fn a_reply_to_the_program_is_not_somebody_typing() {
     );
 }
 
-/// A folder holding a fake `claude` for the PATH, so an agent shell can be spawned
+/// A folder holding a fake agent for the PATH, so an agent shell can be spawned
 /// without the real agent - the spec's own env wins over the PATH the spawn sets.
 #[cfg(unix)]
-fn fake_claude(script: &str) -> std::path::PathBuf {
+fn fake_agent(agent: AgentKind, script: &str) -> std::path::PathBuf {
     use std::os::unix::fs::PermissionsExt;
 
     let dir = std::env::temp_dir().join(format!(
@@ -195,7 +195,7 @@ fn fake_claude(script: &str) -> std::path::PathBuf {
         crate::moontasks::store::new_uuid()
     ));
     std::fs::create_dir_all(&dir).expect("failed to create the fake agent's folder");
-    let path = dir.join("claude");
+    let path = dir.join(agent.label().to_lowercase());
     std::fs::write(&path, script).expect("failed to write the fake agent");
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
         .expect("failed to make the fake agent executable");
@@ -204,11 +204,20 @@ fn fake_claude(script: &str) -> std::path::PathBuf {
 
 #[cfg(unix)]
 pub fn spawn_fake_claude(registry: &Arc<TerminalRegistry>, script: &str) -> String {
-    let path = fake_claude(script);
+    spawn_fake_agent(registry, AgentKind::Claude, script)
+}
+
+#[cfg(unix)]
+pub fn spawn_fake_agent(
+    registry: &Arc<TerminalRegistry>,
+    agent: AgentKind,
+    script: &str,
+) -> String {
+    let path = fake_agent(agent, script);
     registry
         .spawn(TerminalSpec {
             cwd: std::env::temp_dir(),
-            program: TerminalProgram::Agent(AgentKind::Claude),
+            program: TerminalProgram::Agent(agent),
             args: Vec::new(),
             env: vec![("PATH".to_string(), path.display().to_string())],
             owner: None,
@@ -579,7 +588,7 @@ fn a_long_title_is_cut_to_its_front() {
 #[test]
 fn a_shell_starts_under_the_name_it_was_given() {
     let registry = Arc::new(TerminalRegistry::new(Arc::new(Mutex::new(Instant::now()))));
-    let path = fake_claude("#!/bin/sh\nsleep 30\n");
+    let path = fake_agent(AgentKind::Claude, "#!/bin/sh\nsleep 30\n");
     let agent = registry
         .spawn(TerminalSpec {
             cwd: std::env::temp_dir(),

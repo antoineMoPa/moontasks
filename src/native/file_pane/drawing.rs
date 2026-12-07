@@ -403,17 +403,7 @@ fn draw_preview(app: &mut App, ui: &mut Ui, pane_id: PaneId, session_id: &str) {
     let look = PageLook::of_visuals(ui.visuals());
     app.refresh_markdown_page(pane_id, session_id, &look);
 
-    if cfg!(target_os = "macos") {
-        crate::native::webview_pane::reserve_room(app, ui, pane_id, "rendering the page");
-    } else {
-        ui.vertical_centered(|ui| {
-            ui.add_space(24.0);
-            ui.label("the page is drawn in a webview, which only macOS has here");
-            if widgets::quiet_button(ui, "[open in browser]").clicked() {
-                app.open_markdown_in_browser(pane_id);
-            }
-        });
-    }
+    crate::native::webview_pane::reserve_room(app, ui, pane_id, "rendering the page");
 }
 
 fn draw_editor(app: &mut App, ui: &mut Ui, pane_id: PaneId, session_id: &str, palette: &Palette) {
