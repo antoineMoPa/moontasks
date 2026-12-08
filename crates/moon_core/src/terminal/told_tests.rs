@@ -84,6 +84,35 @@ fn a_told_line_is_typed_into_the_shell_and_sent() {
     registry.remove(&terminal_id);
 }
 
+#[test]
+fn a_told_codex_prompt_gets_return_after_the_paste_burst_window() {
+    let title = "Fix the login page";
+    let script = format!(
+        "#!/bin/sh\n/bin/stty raw -echo\nprintf 'ready\\r\\n'\n\
+         /bin/dd bs=1 count={} 2>/dev/null\n\
+         key=$(/bin/dd bs=1 count=1 2>/dev/null | /usr/bin/od -An -tu1)\n\
+         printf '\\r\\nsubmit[%s]\\r\\n' \"$key\"\n",
+        title.len()
+    );
+    let registry = registry();
+    let terminal_id = spawn_fake_agent(&registry, AgentKind::Codex, &script);
+    let session = registry.get(&terminal_id).expect("expected the shell");
+    registry
+        .tell(&terminal_id, title)
+        .expect("queue the prompt");
+
+    assert!(prints(&session, title, Duration::from_secs(10)));
+    assert!(
+        !prints(&session, "submit[", Duration::from_millis(180)),
+        "Return arrived while Codex could still interpret it as pasted text"
+    );
+    assert!(prints(&session, "submit[", Duration::from_secs(5)));
+    let output = printed(&session);
+    let (_, submitted) = output.split_once("submit[").unwrap();
+    assert_eq!(submitted.split_once(']').unwrap().0.trim(), "13");
+    registry.remove(&terminal_id);
+}
+
 /// An agent told something the moment it was started - `moon agent start`, then `moon agent
 /// tell` - has no box to take it yet. The line waits for it to have drawn its interface and
 /// gone quiet, rather than being typed into the drawing, where a real agent drops it.

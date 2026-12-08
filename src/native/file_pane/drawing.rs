@@ -215,6 +215,12 @@ impl App {
                             editor.preview = !previewing;
                             editor.preview_images_stale = true;
                         }
+                        #[cfg(target_os = "linux")]
+                        if previewing && loaded {
+                            crate::native::webview_pane::draw_browser_button_in_header(
+                                self, ui, pane_id,
+                            );
+                        }
                         if json
                             && loaded
                             && widgets::quiet_button(ui, if treeing { "[edit]" } else { "[tree]" })
@@ -403,7 +409,7 @@ fn draw_preview(app: &mut App, ui: &mut Ui, pane_id: PaneId, session_id: &str) {
     let look = PageLook::of_visuals(ui.visuals());
     app.refresh_markdown_page(pane_id, session_id, &look);
 
-    crate::native::webview_pane::reserve_room(app, ui, pane_id, "rendering the page");
+    crate::native::webview_pane::draw_markdown(app, ui, pane_id);
 }
 
 fn draw_editor(app: &mut App, ui: &mut Ui, pane_id: PaneId, session_id: &str, palette: &Palette) {

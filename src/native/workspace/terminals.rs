@@ -208,7 +208,13 @@ impl App {
     }
 
     /// Draw a shell, or say why there isn't one to draw.
-    pub(crate) fn draw_terminal(&mut self, ui: &mut Ui, pane_id: PaneId, terminal_id: &str) {
+    pub(crate) fn draw_terminal(
+        &mut self,
+        ui: &mut Ui,
+        pane_id: PaneId,
+        terminal_id: &str,
+        agent: Option<crate::api::AgentKind>,
+    ) {
         let palette = self.palette_of();
         if let Some(error) = self.terminal_errors.get(terminal_id) {
             ui.vertical_centered(|ui| {
@@ -218,6 +224,12 @@ impl App {
             return;
         }
 
+        let file_link_root =
+            if agent == Some(crate::api::AgentKind::Codex) && self.backend().reads_this_machine() {
+                self.repo_root()
+            } else {
+                None
+            };
         let Some(terminal) = self.terminals.get_mut(terminal_id) else {
             self.attach_terminal(terminal_id);
             ui.horizontal(|ui| {
@@ -245,7 +257,16 @@ impl App {
             .map(|find| (find.query.clone(), find.at));
         let found = searching.map(|(query, at)| terminal.find(&query, at));
 
+        terminal.set_file_link_root(file_link_root);
         let response = terminal.ui(ui, &palette.terminal_style());
+        if let Some(path) = terminal.take_opened_file_link() {
+            self.asked_files
+                .push_back(crate::instances::window::OpenFileAsked {
+                    path,
+                    line: None,
+                    wait: false,
+                });
+        }
         // Remembered so the review's copy chord can tell "the keyboard is in a shell" from
         // any other focus - see `review::hunks::copy_selected_lines`.
         if response.has_focus() {

@@ -211,6 +211,11 @@ fn a_markdown_file_opened_from_a_shell_starts_with_a_rendered_page() {
             page_room.top() >= edit.bottom(),
             "the page ({page_room:?}) should be under the header's [edit] ({edit:?})"
         );
+        #[cfg(target_os = "linux")]
+        {
+            let browser = harness.get_by_label("[open in browser]").rect();
+            assert!(page_room.top() >= browser.bottom());
+        }
     }
 
     harness.get_by_label("[edit]").click();

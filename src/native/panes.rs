@@ -641,7 +641,7 @@ impl PaneView<Pane> for App {
                 {
                     return;
                 }
-                self.draw_terminal(ui, pane_id, &terminal_id);
+                self.draw_terminal(ui, pane_id, &terminal_id, *command);
             }
             Pane::File {
                 session_id,
@@ -678,7 +678,9 @@ impl PaneView<Pane> for App {
             Pane::Settings => crate::native::settings_pane::draw(self, ui),
             Pane::Messages => crate::native::messages::draw(self, ui),
             Pane::Extension { .. } => crate::native::extension_pane::draw(self, ui, pane_id),
-            Pane::Visualization { .. } => crate::native::webview_pane::draw(self, ui, pane_id),
+            Pane::Visualization { fragment_path } => {
+                crate::native::webview_pane::draw(self, ui, pane_id, fragment_path)
+            }
             Pane::Conversation { terminal_id } => {
                 let terminal_id = terminal_id.clone();
                 crate::native::conversation_pane::draw(self, ui, &terminal_id);

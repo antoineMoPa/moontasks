@@ -15,9 +15,17 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use super::{Bounds, navigate_within_the_page};
 
 type Object = *mut c_void;
-const GTK_WINDOW_POPUP: c_int = 1;
+const GTK_WINDOW_TOPLEVEL: c_int = 0;
 const NAVIGATION_ACTION: c_int = 0;
 const NEW_WINDOW_ACTION: c_int = 1;
+
+#[repr(C)]
+struct GtkAllocation {
+    x: c_int,
+    y: c_int,
+    width: c_int,
+    height: c_int,
+}
 
 // The versioned soname works with a runtime-only installation. Keep the library
 // loaded for the process lifetime because GTK registers global GObject types.
@@ -53,19 +61,26 @@ webkit_api! {
     fn g_object_unref(Object);
     fn gtk_window_new(c_int) -> Object;
     fn gtk_window_set_focus(Object, Object);
-    fn gtk_window_resize(Object, c_int, c_int);
+    fn gtk_window_set_decorated(Object, c_int);
+    fn gtk_window_set_focus_on_map(Object, c_int);
+    fn gtk_window_set_default_size(Object, c_int, c_int);
     fn gtk_container_add(Object, Object);
     fn gtk_widget_realize(Object);
     fn gtk_widget_get_window(Object) -> Object;
     fn gtk_widget_get_scale_factor(Object) -> c_int;
+    fn gtk_widget_size_allocate(Object, *mut GtkAllocation);
     fn gtk_widget_show(Object);
     fn gtk_widget_hide(Object);
     fn gtk_widget_destroy(Object);
     fn gdk_window_reparent(Object, Object, c_int, c_int);
-    fn gdk_window_move(Object, c_int, c_int);
+    fn gdk_window_ensure_native(Object) -> c_int;
+    fn gdk_window_set_override_redirect(Object, c_int);
+    fn gdk_window_move_resize(Object, c_int, c_int, c_int, c_int);
     fn webkit_web_context_new_ephemeral() -> Object;
     fn webkit_web_view_new_with_context(Object) -> Object;
     fn webkit_web_view_load_html(Object, *const c_char, *const c_char);
+    fn webkit_web_view_is_loading(Object) -> c_int;
+    fn webkit_web_view_get_estimated_load_progress(Object) -> f64;
     fn g_signal_connect_data(Object, *const c_char, PolicyCallback, *const WebKit, Object, c_uint) -> c_ulong;
     fn webkit_navigation_policy_decision_get_navigation_action(Object) -> Object;
     fn webkit_navigation_action_get_request(Object) -> Object;
@@ -110,13 +125,14 @@ impl Platform {
 
     pub(super) fn build(&self, markdown: bool, bounds: Bounds) -> anyhow::Result<View> {
         let api = self.api;
-        // GTK_WINDOW_POPUP is an unmanaged window. Once realized, attach it as a
-        // child of Moon's X11 window before making it visible.
-        let window = unsafe { (api.gtk_window_new)(GTK_WINDOW_POPUP) };
+        // Give WebKit an ordinary GTK window for event handling. X11 sees it
+        // as an unmanaged child of Moon's window.
+        let window = unsafe { (api.gtk_window_new)(GTK_WINDOW_TOPLEVEL) };
         let mut view = View {
             api,
             window,
             webview: ptr::null_mut(),
+            remap_after_first_load: markdown,
         };
         view.webview = unsafe {
             let context = (api.webkit_web_context_new_ephemeral)();
@@ -129,15 +145,23 @@ impl Platform {
             "WebKitGTK could not create a view."
         );
         unsafe {
+            (api.gtk_window_set_decorated)(window, 0);
+            (api.gtk_window_set_focus_on_map)(window, 0);
             (api.gtk_container_add)(window, view.webview);
             (api.gtk_window_set_focus)(window, view.webview);
             (api.gtk_widget_show)(view.webview);
             (api.gtk_widget_realize)(window);
-            (api.gdk_window_reparent)(
-                (api.gtk_widget_get_window)(window),
-                self.parent.as_ptr(),
-                0,
-                0,
+            let child = (api.gtk_widget_get_window)(window);
+            (api.gdk_window_set_override_redirect)(child, 1);
+            (api.gdk_window_reparent)(child, self.parent.as_ptr(), 0, 0);
+            // WebKit normally shares the container's native window and relies on
+            // GDK to redirect its pointer events. Give it its own X11 window so
+            // wheel and drag input goes directly to WebKit inside Moon.
+            (api.gtk_widget_realize)(view.webview);
+            let input_window = (api.gtk_widget_get_window)(view.webview);
+            ensure!(
+                !input_window.is_null() && (api.gdk_window_ensure_native)(input_window) != 0,
+                "Could not create the WebKitGTK input window."
             );
             if markdown {
                 (api.g_signal_connect_data)(
@@ -178,6 +202,7 @@ pub(super) struct View {
     api: &'static WebKit,
     window: Object,
     webview: Object,
+    remap_after_first_load: bool,
 }
 
 impl View {
@@ -190,8 +215,21 @@ impl View {
             let y = (bounds.y + scale - 1).div_euclid(scale);
             let right = (bounds.x + bounds.width).div_euclid(scale);
             let bottom = (bounds.y + bounds.height).div_euclid(scale);
-            (self.api.gtk_window_resize)(self.window, (right - x).max(1), (bottom - y).max(1));
-            (self.api.gdk_window_move)(window, x, y);
+            let mut allocation = GtkAllocation {
+                x: 0,
+                y: 0,
+                width: (right - x).max(1),
+                height: (bottom - y).max(1),
+            };
+            // An embedded X11 child has no window manager to negotiate its
+            // size. Set both the native bounds and the GTK child allocation.
+            (self.api.gtk_window_set_default_size)(
+                self.window,
+                allocation.width,
+                allocation.height,
+            );
+            (self.api.gdk_window_move_resize)(window, x, y, allocation.width, allocation.height);
+            (self.api.gtk_widget_size_allocate)(self.window, &mut allocation);
         }
     }
 
@@ -217,6 +255,25 @@ impl View {
             }
         }
         Ok(())
+    }
+
+    /// Give the first loaded Markdown page the same native remap as Edit → Preview.
+    /// The caller shows the child on the next frame if the pane is still in front.
+    pub(super) fn hide_after_first_load(&mut self) -> bool {
+        if !self.remap_after_first_load {
+            return false;
+        }
+        unsafe {
+            if (self.api.webkit_web_view_is_loading)(self.webview) != 0
+                || (self.api.webkit_web_view_get_estimated_load_progress)(self.webview) < 1.0
+            {
+                return false;
+            }
+            (self.api.gtk_widget_hide)(self.window);
+            (self.api.gdk_display_sync)((self.api.gdk_display_get_default)());
+        }
+        self.remap_after_first_load = false;
+        true
     }
 }
 

@@ -20,7 +20,9 @@ use std::{collections::HashMap, path::Path};
 use egui::{Align2, FontId, Rect, Sense, Ui};
 use egui_frames::PaneId;
 
-use crate::native::{app::App, model::Model, panes::Pane, theme, widgets};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use crate::native::panes::Pane;
+use crate::native::{app::App, model::Model, theme, widgets};
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -55,9 +57,15 @@ struct Shown<'a> {
     markdown: bool,
 }
 
-fn page_for(model: &Model, pane_id: PaneId) -> Option<Shown<'_>> {
-    match model.layout.pane(pane_id)? {
-        Pane::Visualization { fragment_path } => {
+#[derive(Clone, Copy)]
+enum PageSource<'a> {
+    Visualization(&'a str),
+    Markdown(PaneId),
+}
+
+fn page_for<'a>(model: &'a Model, source: PageSource<'a>) -> Option<Shown<'a>> {
+    match source {
+        PageSource::Visualization(fragment_path) => {
             let page = model.visualizations.pages.get(fragment_path)?;
             Some(Shown {
                 path: fragment_path,
@@ -66,7 +74,7 @@ fn page_for(model: &Model, pane_id: PaneId) -> Option<Shown<'_>> {
                 markdown: false,
             })
         }
-        Pane::File { .. } => {
+        PageSource::Markdown(pane_id) => {
             let editor = model.file_editors.get(&pane_id)?;
             let page = &editor.markdown_page;
             Some(Shown {
@@ -76,7 +84,6 @@ fn page_for(model: &Model, pane_id: PaneId) -> Option<Shown<'_>> {
                 markdown: true,
             })
         }
-        _ => None,
     }
 }
 
@@ -123,18 +130,61 @@ impl Webviews {
     }
 }
 
-pub(crate) fn draw(app: &mut App, ui: &mut Ui, pane_id: PaneId) {
-    reserve_room(app, ui, pane_id, "loading the visualization");
+pub(crate) fn draw(app: &mut App, ui: &mut Ui, pane_id: PaneId, fragment_path: &str) {
+    reserve_room(
+        app,
+        ui,
+        pane_id,
+        PageSource::Visualization(fragment_path),
+        "loading the visualization",
+    );
+}
+
+pub(super) fn draw_markdown(app: &mut App, ui: &mut Ui, pane_id: PaneId) {
+    reserve_room(
+        app,
+        ui,
+        pane_id,
+        PageSource::Markdown(pane_id),
+        "rendering the page",
+    );
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn draw_browser_button_in_header(app: &mut App, ui: &mut Ui, pane_id: PaneId) {
+    // The header is outside the native view and remains clickable if the view paints blank.
+    let source = PageSource::Markdown(pane_id);
+    if app.webviews.unavailable(pane_id).is_none()
+        && page_for(&app.model, source).is_some()
+        && widgets::quiet_button(ui, "[open in browser]").clicked()
+    {
+        open_in_browser(app, source);
+    }
+}
+
+fn open_in_browser(app: &mut App, source: PageSource<'_>) {
+    if let Some(page) = page_for(&app.model, source)
+        && let Err(error) = app.webviews.open_in_browser(page)
+    {
+        app.model
+            .error(format!("could not open the preview: {error}"));
+    }
 }
 
 /// Keep the visible part of the pane below its header for the webview.
-pub(crate) fn reserve_room(app: &mut App, ui: &mut Ui, pane_id: PaneId, waiting: &str) {
+fn reserve_room(
+    app: &mut App,
+    ui: &mut Ui,
+    pane_id: PaneId,
+    source: PageSource<'_>,
+    waiting: &str,
+) {
     if let Some(reason) = app.webviews.unavailable(pane_id) {
         let open = ui
             .vertical_centered(|ui| {
                 ui.add_space(24.0);
                 ui.label(reason);
-                if page_for(&app.model, pane_id).is_some() {
+                if page_for(&app.model, source).is_some() {
                     widgets::quiet_button(ui, "[open in browser]").clicked()
                 } else {
                     ui.label(waiting);
@@ -142,12 +192,8 @@ pub(crate) fn reserve_room(app: &mut App, ui: &mut Ui, pane_id: PaneId, waiting:
                 }
             })
             .inner;
-        if open
-            && let Some(page) = page_for(&app.model, pane_id)
-            && let Err(error) = app.webviews.open_in_browser(page)
-        {
-            app.model
-                .error(format!("could not open the preview: {error}"));
+        if open {
+            open_in_browser(app, source);
         }
         return;
     }
@@ -202,7 +248,14 @@ impl App {
         if !covered {
             for (pane_id, rect) in drawn {
                 // A tab can be closed after its content was drawn earlier in the frame.
-                let Some(page) = page_for(model, pane_id) else {
+                let source = match model.layout.pane(pane_id) {
+                    Some(Pane::Visualization { fragment_path }) => {
+                        PageSource::Visualization(fragment_path)
+                    }
+                    Some(Pane::File { .. }) => PageSource::Markdown(pane_id),
+                    _ => continue,
+                };
+                let Some(page) = page_for(model, source) else {
                     continue;
                 };
                 let bounds = Bounds::from_rect(rect, ctx.pixels_per_point());
@@ -222,10 +275,15 @@ impl App {
                         format!("Could not open an embedded webview: {error}")
                     })
                 });
-                if let Ok(view) = placed
-                    && let Err(error) = view.update(&page, bounds)
-                {
+                let Ok(view) = placed else { continue };
+                if let Err(error) = view.update(&page, bounds) {
                     *placed = Err(format!("Could not update the embedded webview: {error}"));
+                    ctx.request_repaint();
+                    continue;
+                }
+                #[cfg(target_os = "linux")]
+                if view.view.hide_after_first_load() {
+                    view.visible = false;
                     ctx.request_repaint();
                 }
             }

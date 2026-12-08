@@ -639,7 +639,7 @@ fn the_wheel_scrolls_a_shell_pane() {
 }
 
 #[test]
-fn a_terminal_link_hands_its_url_to_the_browser() {
+fn terminal_links_open_web_urls_and_printed_project_files() {
     struct Sink;
     impl egui_tty::Tty for Sink {
         fn write(&self, _: &[u8]) -> egui_tty::Result<()> {
@@ -650,6 +650,9 @@ fn a_terminal_link_hands_its_url_to_the_browser() {
         }
     }
     let fixture = seeded_fixture("terminal-link");
+    const REVIEW: &str = ".moontasks/reviews/requested/moontasks-linux-markdown-rendering.md";
+    fixture.write(REVIEW, "# Review request\n");
+    let absolute_review = fixture.root.join(REVIEW);
     let mut app = app_for(&fixture.root, ThemeMode::Dark);
     let (writer, output) = std::sync::mpsc::channel();
     let mut terminal = Some(
@@ -663,6 +666,8 @@ fn a_terminal_link_hands_its_url_to_the_browser() {
     let ready_in_ui = ready.clone();
     let handed = Arc::new(Mutex::new(None));
     let handed_in_ui = handed.clone();
+    let file_opened = Arc::new(AtomicBool::new(false));
+    let file_opened_in_ui = file_opened.clone();
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1300.0, 820.0))
         .build_ui(move |ui| {
@@ -674,7 +679,7 @@ fn a_terminal_link_hands_its_url_to_the_browser() {
                         app.model.layout.active_frame(),
                         Pane::Terminal {
                             terminal_id: id,
-                            command: None,
+                            command: Some(crate::api::AgentKind::Codex),
                             task_id: None,
                         },
                         None,
@@ -683,6 +688,12 @@ fn a_terminal_link_hands_its_url_to_the_browser() {
                 }
             }
             app.draw(ui);
+            file_opened_in_ui.store(
+                app.model.layout.panes().any(
+                    |(_, pane)| matches!(pane, Pane::File { file_path, .. } if file_path == REVIEW),
+                ),
+                Ordering::Relaxed,
+            );
             let url = ui.ctx().output(|out| {
                 out.commands.iter().find_map(|cmd| match cmd {
                     egui::OutputCommand::OpenUrl(url) => Some(url.url.clone()),
@@ -720,4 +731,26 @@ fn a_terminal_link_hands_its_url_to_the_browser() {
         handed.lock().unwrap().as_deref(),
         Some("https://example.com")
     );
+
+    // Codex prints ordinary local links in this form, without OSC 8 metadata.
+    // Both a destination shortened to the project and its absolute form are clickable.
+    let at_path = egui::pos2(250.0, 150.0);
+    for printed in [absolute_review.to_string_lossy().as_ref(), REVIEW] {
+        let line = format!("Review updated ({printed})\r\n");
+        writer
+            .send(format!("\x1b[2J\x1b[H{}", line.repeat(35)).into_bytes())
+            .unwrap();
+        harness
+            .input_mut()
+            .events
+            .push(egui::Event::PointerMoved(at_path));
+        harness.run_steps(3);
+        assert_eq!(
+            harness.output().platform_output.cursor_icon,
+            egui::CursorIcon::PointingHand,
+            "the printed target {printed} should be a link"
+        );
+    }
+    click_at(&mut harness, at_path);
+    assert!(settle(&mut harness, || file_opened.load(Ordering::Relaxed)));
 }

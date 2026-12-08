@@ -79,8 +79,8 @@ const ENTER: &[u8] = b"\r";
 const PASTE_STARTS: &[u8] = b"\x1b[200~";
 const PASTE_ENDS: &[u8] = b"\x1b[201~";
 
-/// How long after a paste its Enter is written. There is no waiting to see it drawn as there
-/// is for a line: an agent folds a long paste to a mark such as `[Pasted text +12 lines]`.
+/// How long a paste needs before its Enter is written. An agent can fold a long paste to a
+/// mark such as `[Pasted text +12 lines]`, so pastes cannot wait for the full text to appear.
 const ENTER_FOLLOWS_A_PASTE_AFTER: Duration = Duration::from_millis(500);
 
 /// How a paste a shell was told ended.
@@ -324,8 +324,7 @@ fn type_what_it_is_told(session: &TerminalSession) {
 ///
 /// The writer is held from before the shell is looked at until the Enter is written. It is
 /// the lock a keystroke takes, so a person who typed just before is seen, and one who types
-/// from here on lands after the Enter rather than between the line and it - at the price of
-/// that one keystroke waiting out [`ENTER_FOLLOWS_AFTER`].
+/// from here on lands after the Enter rather than between the line and it.
 fn type_the_next_line(session: &TerminalSession) -> Looked {
     let mut writer = session.writer.lock().unwrap();
     let mut told = session.told.lock().unwrap();
@@ -430,6 +429,11 @@ fn type_a_line(session: &TerminalSession, writer: &mut dyn Write, line: &str) {
     {
         std::thread::sleep(ENTER_FOLLOWS_AFTER);
         wait_until_shown(session, line);
+        if session.program.agent() == Some(AgentKind::Codex) {
+            // Codex can render a burst of text while it still treats Return as
+            // a pasted newline. Wait past that window after the text is drawn.
+            std::thread::sleep(ENTER_FOLLOWS_A_PASTE_AFTER);
+        }
         if writer
             .write_all(ENTER)
             .and_then(|()| writer.flush())
