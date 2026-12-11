@@ -1,10 +1,14 @@
 # 🌚 moontasks
 
-`moontasks` is an agent multiplexer.
+Agentic task board.
 
-It lets you work with multiple agents while keeping track of which agent belongs to which task.
+![The moontasks board, with a task's shell open beside it](docs/assets/moontasks-workspace.png)
 
-This project started as a code review tool (moonreview), with viewing diffs + sending feedback to agents still a core piece.
+- Each task card owns its agents, its shells and its files.
+- A card turns red when its agent waits for you or has finished.
+- You review the diff in moon, send line comments back to the agent, then commit and push.
+- It runs Claude, Codex, OpenCode, Pi and Minerve.
+- Tasks are plain files in the repo's `.moontasks/` folder.
 
 ## Quick install
 
@@ -14,8 +18,8 @@ Install the latest prebuilt release:
 curl -fsSL https://raw.githubusercontent.com/antoineMoPa/moontasks/main/install.sh | sh
 ```
 
-This installs `moon` and the desktop launchers. If `~/.local/bin` is not already on
-your `PATH`, add it in your shell configuration.
+This installs `moon` and the desktop launchers, and adds `~/.local/bin` to your `PATH` when
+it is not on it yet.
 
 To take both away again, run `moon uninstall` - or pick **Window › Uninstall moon** twice.
 Settings, boards and each repo's `.moontasks` folder are left as they are.
@@ -25,6 +29,39 @@ Terminal only:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/antoineMoPa/moontasks/main/install.sh | sh -s mux   # moon-mux, a terminal multiplexer
 ```
+
+## First run
+
+```bash
+cd your-repo
+moon tasks
+```
+
+1. Click `+` under a column and type a title.
+2. Click `[start]` on the card to start an agent on it.
+3. When the card turns red, read what the agent did and review its changes.
+
+## Usage
+
+```bash
+moon tasks              # the sprint board
+moon review             # review local changes
+moon shell              # a shell in the folder
+moon edit src/main.rs   # open a file for edition
+moon edit src/          # pick a file of a folder to open
+```
+
+`moon edit --wait` returns only once the file's tab is closed, so git can write its commit
+messages in a moon window:
+
+```bash
+git config --global core.editor "moon edit --wait"
+```
+
+### Moontasks
+
+The task state lives in the repo's `.moontasks/` directory.
+
 
 ## Build from source
 
@@ -66,27 +103,6 @@ windows from the OS as well - Spotlight and Launchpad on macOS, the application 
 ```bash
 moon install-launchers
 ```
-
-## Usage
-
-```bash
-moon tasks              # the sprint board
-moon review             # review local changes
-moon shell              # a shell in the folder
-moon edit src/main.rs   # open a file for edition
-moon edit src/          # pick a file of a folder to open
-```
-
-`moon edit --wait` returns only once the file's tab is closed, so git can write its commit
-messages in a moon window:
-
-```bash
-git config --global core.editor "moon edit --wait"
-```
-
-### Moontasks
-
-Task state lives in the repo's `.moontasks/` directory.
 
 ## Crates
 
