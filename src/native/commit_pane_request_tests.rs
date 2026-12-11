@@ -584,7 +584,8 @@ fn a_commit_made_from_the_pane_moves_its_review_to_committed_at_once() {
 }
 
 /// `[concat reviews]` puts every message still waiting on the tree in the box, every subject
-/// first and every description after - and leaves out the one whose card is already in done.
+/// first and every description after - and leaves out the one whose card is already in done,
+/// and the one that names no card at all.
 ///
 /// Several tasks can leave their work in the same tree and go out as one commit; their review
 /// files each hold a message, and this is the button that gathers them.
@@ -618,6 +619,13 @@ fn concat_reviews_puts_every_waiting_message_in_the_box_but_the_done_cards() {
          \"created_at_unix\": 1700000000,\n  \"resources\": []\n}\n",
     );
 
+    // Notes dropped in the folder with no front matter: they name no card, and no repo either,
+    // which reads as the board's own.
+    fixture.write(
+        ".moontasks/reviews/requested/notes-of-another-project.md",
+        "- 507d2f2: notes of another project\n- 301e667: more of them\n",
+    );
+
     let (mut harness, watched) = commit_pane_over_the_board(&fixture);
     wait_for_the_repo_to_be_read(&mut harness, &watched);
 
@@ -645,5 +653,9 @@ fn concat_reviews_puts_every_waiting_message_in_the_box_but_the_done_cards() {
     assert!(
         !message.contains("finished thing"),
         "a card in done should keep its message out: {message}"
+    );
+    assert!(
+        !message.contains("another project"),
+        "a file naming no card should keep its message out: {message}"
     );
 }

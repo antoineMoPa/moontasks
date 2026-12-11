@@ -224,6 +224,13 @@ impl ReviewRequestView {
         self.task_column.as_deref() == Some(store::MENU_FINISHES_IN)
     }
 
+    /// Whether the review names a card the board has. One that names none - a file written
+    /// with no `task:`, or with the name of a task of another board - is drawn on no card, so
+    /// nobody can see it waiting, or move it to done.
+    pub fn names_a_card_on_the_board(&self) -> bool {
+        self.task_column.is_some()
+    }
+
     /// Whether there is still work to commit for it: it is pending, its commit has not been
     /// made, and its working copy has changes - which is what a diff of it has to show.
     pub fn has_work_to_commit(&self) -> bool {

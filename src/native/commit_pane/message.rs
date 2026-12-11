@@ -166,7 +166,8 @@ impl App {
 
     /// Every commit message still waiting on this repo's working tree, oldest first: the reviews
     /// of it that are in no done column yet - not committed, not about a past commit, not
-    /// about another branch - and whose card is not in the board's done column either.
+    /// about another branch - and whose card is on the board and not in its done column.
+    /// A file naming no card is on no card to be seen or finished, so it would wait forever.
     ///
     /// What `[concat reviews]` puts in the box, for when several tasks' work is sitting in the
     /// same tree and goes out as one commit.
@@ -197,6 +198,7 @@ impl App {
                         .branch
                         .as_deref()
                         .is_none_or(|asked| Some(asked) == branch)
+                    && request.names_a_card_on_the_board()
                     && !request.card_is_done()
             })
             .collect();
