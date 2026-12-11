@@ -69,6 +69,7 @@ mod theme;
 mod toasts;
 mod waiting;
 mod window_zoom;
+mod wire_broadcast;
 mod work_log;
 mod workspace_color;
 

@@ -327,6 +327,7 @@ impl App {
                 file_editors: HashMap::new(),
                 file_tree: Default::default(),
                 work_log_entries_waiting: HashMap::new(),
+                wire_broadcast: Default::default(),
                 extension_panes: HashMap::new(),
                 minerve_views: Default::default(),
                 markdown_cache: Default::default(),

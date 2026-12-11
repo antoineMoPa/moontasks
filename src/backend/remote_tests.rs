@@ -486,6 +486,39 @@ fn the_wire_opens_over_http_and_says_what_writes_it() {
     assert_eq!(content.only_written_by, None);
 }
 
+/// The line under the wire's tab goes over HTTP too: who it would be told to is counted on
+/// the server, and a line nobody is working to hear is refused there.
+#[test]
+fn the_working_agents_are_counted_and_told_over_http() {
+    let served = serve_a_repo("wire-working-agents");
+    let backend =
+        RemoteBackend::connect(&served.base_url, pass_key()).expect("expected to reach the server");
+    let opened = backend
+        .open_session(OpenSessionRequest {
+            repo_path: served.root.display().to_string(),
+            diff_target: None,
+            active_commit: None,
+        })
+        .expect("expected the remote session to open");
+
+    let working = backend
+        .list_working_agents(&opened.session_id)
+        .expect("expected the working agents to be counted");
+    assert!(working.is_empty(), "{working:?}");
+
+    // Refused on the server, where nobody is working to hear it; the reason is the server's
+    // to say, and all that crosses is that it refused.
+    backend
+        .tell_working_agents(&opened.session_id, "anyone?")
+        .expect_err("a line nobody is working to hear is refused");
+    assert_eq!(
+        std::fs::read_to_string(served.root.join(".moontasks/messageboard.txt"))
+            .unwrap_or_default(),
+        "",
+        "and nothing is kept on the wire"
+    );
+}
+
 /// A board's review files are on the server, beside the board, so a remote window is told its
 /// rows over HTTP and moves them between statuses there - not in a folder of its own machine.
 #[test]

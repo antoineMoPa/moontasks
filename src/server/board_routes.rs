@@ -16,7 +16,8 @@ use crate::{
         self, AttachResourceRequest, BoardTaskView, ColumnLabelRequest, ColumnPlacementRequest,
         CreateTaskRequest, LinkFileRequest, NewColumnRequest, ReviewRequestView,
         StartResourceRequest, TaskNotesPayload, TaskPlacementRequest, TaskRemoteTrackerRequest,
-        TaskTagsRequest, TaskTitleRequest, TaskView, TerminalOpened, WirePayload, WorkLogPayload,
+        TaskTagsRequest, TaskTitleRequest, TaskView, TerminalOpened, WireBroadcastPayload,
+        WireBroadcastRequest, WirePayload, WorkLogPayload, WorkingAgentsPayload,
         store::{BoardColumn, ColumnId},
     },
 };
@@ -540,6 +541,28 @@ pub(super) async fn open_wire(
     mark_activity(&state);
     let file_path = core_session_work(state, session_id, moontasks::service::open_wire).await?;
     Ok(Json(WirePayload { file_path }))
+}
+
+pub(super) async fn list_working_agents(
+    AxumPath(session_id): AxumPath<String>,
+    State(state): State<AppState>,
+) -> Result<Json<WorkingAgentsPayload>, AppError> {
+    let handles =
+        core_session_work(state, session_id, moontasks::service::list_working_agents).await?;
+    Ok(Json(WorkingAgentsPayload { handles }))
+}
+
+pub(super) async fn tell_working_agents(
+    AxumPath(session_id): AxumPath<String>,
+    State(state): State<AppState>,
+    Json(request): Json<WireBroadcastRequest>,
+) -> Result<Json<WireBroadcastPayload>, AppError> {
+    mark_activity(&state);
+    let told = core_session_work(state, session_id, move |state, session_id| {
+        moontasks::service::tell_working_agents(state, session_id, &request.message)
+    })
+    .await?;
+    Ok(Json(told))
 }
 
 pub(super) async fn link_task_file(

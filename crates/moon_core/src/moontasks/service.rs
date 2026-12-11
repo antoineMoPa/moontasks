@@ -637,6 +637,40 @@ pub fn open_wire(state: &AppState, session_id: &str) -> Result<String> {
     Ok(super::wire_repo_path())
 }
 
+/// The handles of the tasks whose agents are working, one for each agent: who a line typed
+/// under the wire's tab would be told to - see [`crate::moontasks::wire::to_working_agents`].
+pub fn list_working_agents(state: &AppState, session_id: &str) -> Result<Vec<String>> {
+    let repo_path = repo_of(state, session_id)?;
+    let working = crate::moontasks::wire::to_working_agents::list_working_agents(&repo_path)?;
+    Ok(working.into_iter().map(|agent| agent.handle).collect())
+}
+
+/// Tell every working agent of the board a line from the person at it, and keep the line
+/// with the wire's broadcasts.
+///
+/// A shell this moon holds is typed into directly; one another moon holds is typed into by
+/// that moon, asked over its socket as `moon agent tell` asks it.
+pub fn tell_working_agents(
+    state: &AppState,
+    session_id: &str,
+    message: &str,
+) -> Result<super::WireBroadcastPayload> {
+    let repo_path = repo_of(state, session_id)?;
+    let this_moon = std::process::id();
+    let told = crate::moontasks::wire::to_working_agents::tell_working_agents(
+        &repo_path,
+        message,
+        |agent, line| match agent.held_by == this_moon {
+            true => state.terminals.tell(&agent.terminal_id, line),
+            false => crate::instances::tell(agent.held_by, &agent.terminal_id, line),
+        },
+    )?;
+    Ok(super::WireBroadcastPayload {
+        told: told.told,
+        untold: told.untold,
+    })
+}
+
 /// Put a file of the repo on the task's card.
 ///
 /// The path is kept as the file pane addresses it - relative to the repo root - and has to be

@@ -374,11 +374,44 @@ impl App {
                     draw_preview(self, ui, pane_id, session_id);
                 } else if treeing {
                     json_tree::draw_tree(self, ui, pane_id);
+                } else if file_path == crate::moontasks::wire_repo_path() && revision.is_none() {
+                    draw_wire_with_its_composer(self, ui, pane_id, session_id, &palette);
                 } else {
                     draw_editor(self, ui, pane_id, session_id, &palette);
                 }
             });
     }
+}
+
+/// The wire's broadcasts with, under them, the line that tells every working agent - see
+/// [`crate::native::wire`]. The text keeps what the line leaves of the pane.
+fn draw_wire_with_its_composer(
+    app: &mut App,
+    ui: &mut Ui,
+    pane_id: PaneId,
+    session_id: &str,
+    palette: &Palette,
+) {
+    let full = ui.available_rect_before_wrap();
+    let (text_rect, composer_rect) = full.split_top_bottom_at_y(
+        (full.bottom() - crate::native::wire::BROADCAST_COMPOSER_HEIGHT).max(full.top()),
+    );
+    let mut text = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt(("wire-text", pane_id))
+            .max_rect(text_rect)
+            .layout(*ui.layout()),
+    );
+    text.set_clip_rect(text_rect.intersect(ui.clip_rect()));
+    draw_editor(app, &mut text, pane_id, session_id, palette);
+    let mut composer = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt(("wire-composer", pane_id))
+            .max_rect(composer_rect)
+            .layout(Layout::top_down(Align::Min)),
+    );
+    app.draw_broadcast_composer(&mut composer, session_id);
+    ui.allocate_rect(full, egui::Sense::hover());
 }
 
 /// The picture an image file is, in place of an editor on text it does not have.

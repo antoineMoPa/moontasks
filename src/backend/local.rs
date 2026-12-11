@@ -524,6 +524,18 @@ impl Backend for LocalBackend {
         moontasks::service::open_wire(&self.state, session_id)
     }
 
+    fn list_working_agents(&self, session_id: &str) -> Result<Vec<String>> {
+        moontasks::service::list_working_agents(&self.state, session_id)
+    }
+
+    fn tell_working_agents(
+        &self,
+        session_id: &str,
+        message: &str,
+    ) -> Result<moontasks::WireBroadcastPayload> {
+        moontasks::service::tell_working_agents(&self.state, session_id, message)
+    }
+
     fn link_task_file(&self, session_id: &str, task_id: &str, file_path: &str) -> Result<()> {
         moontasks::service::link_file(&self.state, session_id, task_id, file_path)
     }

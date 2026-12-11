@@ -346,6 +346,27 @@ pub struct WirePayload {
     pub file_path: String,
 }
 
+/// The agents a line from the person at the board would be told to right now, by the handles
+/// of their tasks - one for each agent, see [`wire::to_working_agents`].
+#[derive(Serialize, Deserialize)]
+pub struct WorkingAgentsPayload {
+    pub handles: Vec<String>,
+}
+
+/// A line the person at the board typed for every working agent.
+#[derive(Serialize, Deserialize)]
+pub struct WireBroadcastRequest {
+    pub message: String,
+}
+
+/// Who a line from the person at the board went to: the handles of the tasks whose agents
+/// were told, and the agents it could not be handed to, each with the reason.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct WireBroadcastPayload {
+    pub told: Vec<String>,
+    pub untold: Vec<String>,
+}
+
 /// Where dragged cards were let go of: which cards, the column, and how many of that
 /// column's other cards are above them. More than one card is a drag made with a selection.
 #[derive(Serialize, Deserialize)]

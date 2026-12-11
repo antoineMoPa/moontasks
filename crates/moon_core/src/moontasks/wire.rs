@@ -9,12 +9,16 @@
 //! - Starting with `@handle` it is a direct message: the moon holding that task's agent
 //!   types it into the agent's shell - see [`direct`], and `crate::terminal` for the typing.
 //!
+//! The person at the board has a way onto it too: a line typed under the wire's tab is told
+//! to every agent that is working - see [`to_working_agents`].
+//!
 //! A [handle](handles) is the front of a task's folder name, which is what an agent is tagged
 //! by.
 
 pub mod broadcasts;
 pub mod direct;
 pub mod handles;
+pub mod to_working_agents;
 
 use anyhow::{Result, bail};
 

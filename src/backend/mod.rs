@@ -289,6 +289,16 @@ pub(crate) trait Backend: Send + Sync + 'static {
     /// Where the wire's broadcasts are kept, as a path from the repo root, the file made if
     /// nobody has posted yet - see [`crate::moontasks::wire`].
     fn open_wire(&self, session_id: &str) -> Result<String>;
+    /// The handles of the tasks whose agents are working - running, on a card that is not
+    /// done - one for each agent: who [`Backend::tell_working_agents`] would tell.
+    fn list_working_agents(&self, session_id: &str) -> Result<Vec<String>>;
+    /// Tell every working agent a line from the person at the board, and keep it with the
+    /// wire's broadcasts - see `to_working_agents` in [`crate::moontasks::wire`].
+    fn tell_working_agents(
+        &self,
+        session_id: &str,
+        message: &str,
+    ) -> Result<crate::moontasks::WireBroadcastPayload>;
     /// Put a file of the repo on the task's card, by its path relative to the repo root.
     fn link_task_file(&self, session_id: &str, task_id: &str, file_path: &str) -> Result<()>;
     /// Take a document off the task's `file_attachments.txt`, by its line as the board lists

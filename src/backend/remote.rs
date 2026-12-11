@@ -30,7 +30,8 @@ use crate::{
         AttachResourceRequest, BoardColumn, BoardTaskView, ColumnId, ColumnLabelRequest,
         ColumnPlacementRequest, CreateTaskRequest, LinkFileRequest, NewColumnRequest,
         ReviewRequestView, StartResourceRequest, TaskNotesPayload, TaskPlacementRequest, TaskView,
-        TerminalOpened, WirePayload, WorkLogPayload,
+        TerminalOpened, WireBroadcastPayload, WireBroadcastRequest, WirePayload, WorkLogPayload,
+        WorkingAgentsPayload,
     },
     palette_history::{HistoryEntry, HistoryRecord},
     project::{ProjectConfig, ProjectRunRequest},
@@ -595,6 +596,21 @@ impl Backend for RemoteBackend {
         let wire: WirePayload =
             self.post_json(&format!("/api/session/{session_id}/wire/open"), &json!({}))?;
         Ok(wire.file_path)
+    }
+
+    fn list_working_agents(&self, session_id: &str) -> Result<Vec<String>> {
+        let working: WorkingAgentsPayload =
+            self.get(&format!("/api/session/{session_id}/wire/working-agents"))?;
+        Ok(working.handles)
+    }
+
+    fn tell_working_agents(&self, session_id: &str, message: &str) -> Result<WireBroadcastPayload> {
+        self.post_json(
+            &format!("/api/session/{session_id}/wire/tell-working-agents"),
+            &WireBroadcastRequest {
+                message: message.to_string(),
+            },
+        )
     }
 
     fn link_task_file(&self, session_id: &str, task_id: &str, file_path: &str) -> Result<()> {

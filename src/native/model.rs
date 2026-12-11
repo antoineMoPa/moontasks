@@ -219,6 +219,9 @@ pub(crate) struct Model {
     /// tab's text is still on its way - see [`crate::native::work_log`]. The tab is opened
     /// by the answer to a call that makes the file, which has no editor to put it in yet.
     pub(crate) work_log_entries_waiting: HashMap<PaneId, crate::native::work_log::NewEntry>,
+    /// The line under the wire's tab that tells every working agent - see
+    /// [`crate::native::wire`].
+    pub(crate) wire_broadcast: crate::native::wire::BroadcastComposer,
     /// The extensions open in tabs, keyed by the pane each one draws.
     pub(crate) extension_panes: HashMap<PaneId, crate::native::extension_pane::ExtensionPane>,
     /// Minerve's own view of each Minerve shell a tab shows, by terminal id - see
