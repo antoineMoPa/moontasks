@@ -2,8 +2,6 @@
 
 Agentic task board.
 
-[![Watch the one-minute demo: create tasks, dispatch agents, review and commit](docs/assets/moontasks-demo-poster.jpg)](https://antoinemopa.github.io/moontasks/assets/moontasks-demo.mp4)
-
 ▶ [Watch the one-minute demo](https://antoinemopa.github.io/moontasks/assets/moontasks-demo.mp4)
 
 ![The moontasks board, with a task's shell open beside it](docs/assets/moontasks-workspace.png)
