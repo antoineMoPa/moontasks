@@ -29,7 +29,7 @@ figure { margin: 20px 0 0; }
 #screens figure { margin-top: 0; }
 #screens figure + figure { margin-top: 26px; }
 @media (min-width: 700px) { #screens figure + figure { margin-top: 0; } }
-figure img { display: block; width: 100%; height: auto; border: 1px solid #222; box-shadow: 5px 5px 0 #222; }
+figure img, figure video { display: block; width: 100%; height: auto; border: 1px solid #222; box-shadow: 5px 5px 0 #222; }
 /* The two screenshots stand side by side where there is the width for it, each given room in
    proportion to its shape so they come out the same height, and run past the text column on
    a desktop. */
